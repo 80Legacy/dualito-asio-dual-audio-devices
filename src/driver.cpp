@@ -55,6 +55,7 @@ static DWORD CALLBACK onDeviceArrival(HCMNOTIFICATION, void*, CM_NOTIFY_ACTION a
 DualDriver::DualDriver() { nowSeconds(); }
 
 DualDriver::~DualDriver() {
+    tray_.hide();
     stop();
     disposeBuffers();
 }
@@ -169,7 +170,12 @@ ASIOBool DualDriver::init(void* sysHandle) {
     window_ = static_cast<HWND>(sysHandle);
     stop();
     disposeBuffers();
-    return openDevices() ? ASIOTrue : ASIOFalse;
+    if (!openDevices()) {
+        tray_.hide();
+        return ASIOFalse;
+    }
+    tray_.show(this);
+    return ASIOTrue;
 }
 
 void DualDriver::getDriverName(char* name) { strcpy_s(name, kASIODriverNameLength, "Dualito - Dual Audio Devices"); }
@@ -693,17 +699,27 @@ void DualDriver::watchdog() {
 
 ASIOError DualDriver::future(ASIOInt32 selector, void*) { return selector == kAsioCanTimeInfo ? ASE_SUCCESS : ASE_InvalidParameter; }
 
+void DualDriver::holdReloads(bool hold) { g_panelsOpen += hold ? 1 : -1; }
+
 ASIOError DualDriver::controlPanel() {
     AddRef();  // the DAW may drop us while the window is open
-    ++g_panelsOpen;  // a reload now would pull the device from under its own window
+    holdReloads(true);  // a reload now would pull the device from under its own window
     const bool changed = showPanel(window_, this);
-    --g_panelsOpen;
+    holdReloads(false);
     if (changed) {
         clearStalls();
         requestReset();
     }
     Release();
     return ASE_OK;
+}
+
+void DualDriver::devicePanel(int device) {
+    AddRef();
+    holdReloads(true);
+    openDevicePanel(config_.device[device].clsid);
+    holdReloads(false);
+    Release();
 }
 
 bool DualDriver::openDevicePanel(const CLSID& clsid) {

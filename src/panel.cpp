@@ -28,7 +28,7 @@ struct Panel {
     HFONT font = nullptr, bold = nullptr;
     HBITMAP logo = nullptr;
     int dpi = 96;
-    bool saved = false, done = false;
+    bool saved = false, done = false, disabledOwner = false;
 
     int px(int v) const { return MulDiv(v, dpi, 96); }
     HWND item(int id) const { return GetDlgItem(window, id); }
@@ -178,7 +178,7 @@ struct Panel {
     }
 
     void close() {
-        if (owner) EnableWindow(owner, TRUE);  // before destroying, so focus returns to it
+        if (disabledOwner) EnableWindow(owner, TRUE);  // before destroying, so focus returns to it
         DestroyWindow(window);
     }
 
@@ -221,7 +221,11 @@ struct Panel {
 
 bool showPanel(HWND owner, DualDriver* driver) {
     static bool open = false;
-    if (open) return false;
+    static HWND current = nullptr;
+    if (open) {  // asked again, for example from the tray icon
+        if (current) SetForegroundWindow(current);
+        return false;
+    }
     open = true;
     Panel p;
     p.driver = driver;
@@ -229,6 +233,10 @@ bool showPanel(HWND owner, DualDriver* driver) {
     loadConfig(p.config);
     loadLanguage();
     p.owner = owner && IsWindow(owner) ? GetAncestor(owner, GA_ROOT) : nullptr;
+    // The DAW is showing a dialog of its own: go on top of that one instead.
+    if (p.owner && !IsWindowEnabled(p.owner)) p.owner = GetLastActivePopup(p.owner);
+    // Windows hides whatever a minimized or hidden window owns.
+    const HWND parent = p.owner && IsWindowVisible(p.owner) && !IsIconic(p.owner) ? p.owner : nullptr;
     p.dpi = p.owner ? GetDpiForWindow(p.owner) : GetDpiForSystem();
 
     NONCLIENTMETRICSW metrics{};
@@ -254,14 +262,19 @@ bool showPanel(HWND owner, DualDriver* driver) {
     const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;  // else the background can erase the controls
     AdjustWindowRectExForDpi(&r, style, FALSE, 0, p.dpi);
     RECT at{};
-    if (p.owner && !IsIconic(p.owner)) GetWindowRect(p.owner, &at);
+    if (parent) GetWindowRect(parent, &at);
     else SystemParametersInfoW(SPI_GETWORKAREA, 0, &at, 0);
     const int w = r.right - r.left, h = r.bottom - r.top;
-    const HWND window = CreateWindowExW(0, cls.lpszClassName, kTitle, style, at.left + (at.right - at.left - w) / 2,
-                                        at.top + (at.bottom - at.top - h) / 2, w, h, p.owner, nullptr, instance, &p);
+    // Without a parent it must stay above the DAW, which is disabled meanwhile.
+    const HWND window = CreateWindowExW(p.owner && !parent ? WS_EX_TOPMOST : 0, cls.lpszClassName, kTitle, style, at.left + (at.right - at.left - w) / 2,
+                                        at.top + (at.bottom - at.top - h) / 2, w, h, parent, nullptr, instance, &p);
     if (window) {
+        current = window;
         p.build();
-        if (p.owner) EnableWindow(p.owner, FALSE);
+        if (p.owner && IsWindowEnabled(p.owner)) {
+            EnableWindow(p.owner, FALSE);
+            p.disabledOwner = true;
+        }
         ShowWindow(window, SW_SHOW);
         SetForegroundWindow(window);
         MSG m;
@@ -282,6 +295,7 @@ bool showPanel(HWND owner, DualDriver* driver) {
     DeleteObject(p.bold);
     if (p.logo) DeleteObject(p.logo);
     UnregisterClassW(cls.lpszClassName, instance);
+    current = nullptr;
     open = false;
     return p.saved;
 }

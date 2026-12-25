@@ -12,6 +12,7 @@
 #include "bridge.h"
 #include "config.h"
 #include "guid.h"
+#include "tray.h"
 
 namespace dad {
 
@@ -61,6 +62,10 @@ public:
     DriverStatus status() const;
     // Opens a device's own settings window through the already loaded driver.
     bool openDevicePanel(const CLSID& clsid);
+    void devicePanel(int device);
+    // While held, the DAW is not asked to reload the driver: a window of ours is open.
+    static void holdReloads(bool hold);
+    const Config& config() const { return config_; }
     void requestReset() { resetWanted_ = true; }
 
 private:
@@ -144,6 +149,7 @@ private:
     std::atomic<double> lastSwitch_[2] = {};
     std::thread watchdog_;
     HANDLE stopEvent_ = nullptr;
+    TrayIcon tray_;
 };
 
 // Implemented in panel.cpp. Returns true when the settings were changed.

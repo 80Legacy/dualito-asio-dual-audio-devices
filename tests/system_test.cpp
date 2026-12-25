@@ -6,7 +6,24 @@
 #include "config.h"
 #include "fake_device.h"
 #include "host.h"
+#include <shellapi.h>
 using namespace dad;
+
+static void pump(double seconds) {
+    const double until = nowSeconds() + seconds;
+    for (MSG m; nowSeconds() < until; Sleep(5)) while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) { TranslateMessage(&m); DispatchMessageW(&m); }
+}
+static HWND ownWindow(const wchar_t* cls) {
+    for (HWND h = nullptr; (h = FindWindowExW(nullptr, h, cls, nullptr)) != nullptr;) {
+        DWORD process = 0; GetWindowThreadProcessId(h, &process);
+        if (process == GetCurrentProcessId()) return h;
+    }
+    return nullptr;
+}
+static bool iconShown(HWND h) {
+    NOTIFYICONIDENTIFIER id{}; id.cbSize = sizeof(id); id.hWnd = h; id.uID = 1;
+    RECT r; return h && SUCCEEDED(Shell_NotifyIconGetRect(&id, &r));
+}
 
 static const CLSID kA{0xd0a10001, 0, 0, {1, 2, 3, 4, 5, 6, 7, 8}}, kB{0xd0a10002, 0, 0, {1, 2, 3, 4, 5, 6, 7, 8}};
 static std::wstring g_dll;
@@ -114,6 +131,42 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(w.asio->setSampleRate(48000) == ASE_OK && a.cfg.rate == 48000, "  restores a sample rate changed from outside (%.0f)", a.cfg.rate); w.close();
         a.connected = b.connected = false;
         Host n; CHECK(!n.open(g_dll.c_str(), e) && !e.empty(), "  clear error with both off: %s", e.c_str()); n.close(); a.connected = b.connected = true;
+    }
+    if (on(11)) {
+        printf("\nTray icon\n");
+        saveConfig(makeConfig(true, false, false, true));
+        std::string e;
+        Host h; Host::async = false; Host::load = 0;
+        h.open(g_dll.c_str(), e);
+        const HWND tray = ownWindow(L"DualitoTrayIcon");
+        CHECK(tray && !iconShown(tray), "  no icon until the program handles messages");
+        pump(1);
+        CHECK(iconShown(tray), "  icon appears with the driver open");
+        PostMessageW(tray, RegisterWindowMessageW(L"TaskbarCreated"), 0, 0); pump(0.5);
+        CHECK(iconShown(tray), "  icon survives a new taskbar");
+        h.start(128);
+        bool opened = false, one = true;
+        std::thread user([&] {
+            HWND panel = nullptr;
+            for (int i = 0; i < 100 && !(panel = ownWindow(L"DualAudioDevicesPanel")); ++i) Sleep(20);
+            opened = panel != nullptr;
+            PostMessageW(tray, WM_APP + 2, 0, NIN_SELECT); Sleep(500);  // a second click
+            for (HWND p = nullptr; (p = FindWindowExW(nullptr, p, L"DualAudioDevicesPanel", nullptr)) != nullptr;) one &= p == panel;
+            if (panel) PostMessageW(panel, WM_CLOSE, 0, 0);
+        });
+        PostMessageW(tray, WM_APP + 2, 0, NIN_SELECT);
+        const int before = Host::callbacks;
+        pump(3); user.join();
+        CHECK(opened && !ownWindow(L"DualAudioDevicesPanel"), "  a click opens the settings, and they close");
+        CHECK(one, "  a second click does not open them twice");
+        CHECK(Host::callbacks - before > 700, "  audio keeps running meanwhile (%d callbacks)", Host::callbacks - before);
+        h.stop(); h.close();
+        CHECK(!IsWindow(tray) && !iconShown(tray), "  icon goes away with the driver");
+        Host g; g.open(g_dll.c_str(), e); pump(0.5);
+        const HWND second = ownWindow(L"DualitoTrayIcon");
+        const bool shown = iconShown(second);
+        std::thread([&] { g.close(); }).join(); pump(0.3);
+        CHECK(shown && !IsWindow(second) && !iconShown(second), "  also when it is released from another thread");
     }
     DeleteFileW((dir + L"\\config.ini").c_str()); DeleteFileW((dir + L"\\driver.log").c_str()); RemoveDirectoryW(dir.c_str());
     printf("\n%d failure(s)\n", g_failures);

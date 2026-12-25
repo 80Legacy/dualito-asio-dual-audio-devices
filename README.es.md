@@ -20,6 +20,7 @@ de las dos.
   audio del equipo principal pasa sin tocarse; sólo se remuestrea el del otro.
 - Declara su latencia real, para que el DAW coloque bien lo grabado.
 - Sigue funcionando si se desconecta el segundo equipo y pide al DAW que lo recargue cuando vuelve.
+- Muestra un icono junto al reloj de Windows mientras tu DAW lo usa, para hacer cambios rápidos.
 - Funciona en inglés y español. No modifica tu DAW.
 
 ## Instalar y usar
@@ -30,7 +31,18 @@ de las dos.
 3. En los ajustes de audio de tu DAW, elige el dispositivo ASIO **Dualito - Dual Audio Devices**.
 4. Baja el volumen de los monitores en la primera prueba.
 
-Para quitarlo, usa Configuración de Windows > Aplicaciones. Dualito no depende de la instalación de
+### El icono junto al reloj
+
+Mientras tu DAW tiene Dualito abierto, su icono está en el área de notificación de Windows, junto al
+reloj. Pasa el ratón por encima para ver los equipos y la latencia, haz clic para abrir los ajustes,
+o clic derecho para ir directo a los ajustes de cualquiera de los dos equipos. Se va al cerrar el DAW.
+
+![Menú del icono de Dualito, con los ajustes de Dualito y de cada interfaz de audio](docs/images/dualito-tray-es.png)
+
+Al principio Windows esconde los iconos nuevos: pulsa la flecha **^** y arrastra Dualito a la barra
+de tareas para tenerlo a la vista.
+
+Para desinstalar Dualito, usa Configuración de Windows > Aplicaciones. Dualito no depende de la instalación de
 tu DAW.
 
 ## Qué está probado

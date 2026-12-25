@@ -19,6 +19,7 @@ device. Record through one and listen through the other, or use the inputs and o
   passed through untouched; only the other one is resampled.
 - Reports its real latency, so the DAW places recordings correctly.
 - Keeps working if the second device is unplugged, and asks the DAW to reload it when it returns.
+- Shows an icon next to the Windows clock while your DAW is using it, for quick changes.
 - Works in English and Spanish. It does not modify your DAW.
 
 ## Install and use
@@ -30,7 +31,18 @@ device. Record through one and listen through the other, or use the inputs and o
 3. In your DAW's audio settings, choose the ASIO device **Dualito - Dual Audio Devices**.
 4. Turn your monitors down for the first test.
 
-To remove it, use Windows Settings > Apps. Dualito is independent from your DAW's installation.
+### The icon next to the clock
+
+While your DAW has Dualito open, its icon is in the Windows notification area, next to the clock.
+Point at it to see the devices and latency, click it to open the settings, or right-click it to go
+straight to the settings of either device. It leaves when the DAW closes.
+
+![Menu of the Dualito tray icon, with the settings of Dualito and of each audio interface](docs/images/dualito-tray-en.png)
+
+Windows hides new icons at first: click the **^** arrow and drag Dualito onto the taskbar to keep it
+in sight.
+
+To uninstall Dualito, use Windows Settings > Apps. Dualito is independent from your DAW's installation.
 
 ## What has been tested
 

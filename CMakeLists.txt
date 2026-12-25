@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DualAudioDevices VERSION 1.1.0 LANGUAGES CXX RC)
+project(DualAudioDevices VERSION 1.2.0 LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no redistributable needed
@@ -7,7 +7,7 @@ add_compile_definitions(UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN)
 add_compile_options(/W4 /utf-8 /wd4201)
 
 add_library(core STATIC src/bridge.cpp src/samples.cpp src/subdevice.cpp
-  src/config.cpp src/driver.cpp src/panel.cpp)
+  src/config.cpp src/driver.cpp src/panel.cpp src/tray.cpp)
 target_include_directories(core PUBLIC src third_party/asio)
 target_link_libraries(core PUBLIC ole32 advapi32 shell32 user32 gdi32 comctl32 cfgmgr32)
 
