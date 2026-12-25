@@ -1,0 +1,49 @@
+// User settings, stored in %APPDATA%\Dual Audio Devices\config.ini.
+#pragma once
+#include <string>
+#include <vector>
+
+#include "subdevice.h"
+
+namespace dad {
+
+enum class Margin { Low = 0, Balanced = 1, Safe = 2 };
+
+struct DeviceConfig {
+    std::wstring name;   // name in the registry's ASIO list; empty = none
+    CLSID clsid{};
+    bool useInputs = false, useOutputs = false;
+    bool isSet() const { return !name.empty(); }
+};
+
+struct Config {
+    DeviceConfig device[2];
+    int clockDevice = -1;          // -1 = automatic, else 0 or 1
+    Margin margin = Margin::Balanced;
+    bool align = true;             // line up both devices when mixed in one direction
+};
+
+struct Layout {
+    std::vector<ChannelDesc> inputs, outputs;
+};
+
+std::wstring configDirectory();
+bool loadConfig(Config& cfg);      // false when nothing was saved yet
+bool saveConfig(const Config& cfg);
+// Last known channels of a device, so songs keep their routing while it is off.
+Layout loadLayout(const CLSID& clsid);
+void saveLayout(const CLSID& clsid, const Layout& layout);
+// Callback timing measured in earlier sessions, seconds. Defaults to 1 ms.
+struct Jitter {
+    double early = 0.001, late = 0.001;
+};
+Jitter loadJitter(const CLSID& clsid, int frames);
+void saveJitter(const CLSID& clsid, int frames, const Jitter& jitter);
+// Part of each block the DAW needed in earlier sessions (0..1.2).
+double loadHostLoad(int frames);
+void saveHostLoad(int frames, double load);
+// Which configured device drives the clock, given which ones are available. -1 = none.
+int chooseMaster(const Config& cfg, const bool available[2]);
+void logLine(const char* format, ...);
+
+}  // namespace dad

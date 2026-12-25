@@ -1,0 +1,4 @@
+#pragma once
+#include <guiddef.h>
+// {5C0B7F6E-2D41-4B7A-9E63-6A1D0F9C27B4}
+inline constexpr GUID CLSID_DualAudioDevices = {0x5c0b7f6e, 0x2d41, 0x4b7a, {0x9e, 0x63, 0x6a, 0x1d, 0x0f, 0x9c, 0x27, 0xb4}};

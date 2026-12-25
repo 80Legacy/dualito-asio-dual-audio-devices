@@ -1,0 +1,121 @@
+// End to end: real DLL, simulated devices with different crystals, in real time.
+// Checks that the latency told to the DAW equals the latency that really happens.
+#include <algorithm>
+#include <mutex>
+#include "check.h"
+#include "config.h"
+#include "fake_device.h"
+#include "host.h"
+using namespace dad;
+
+static const CLSID kA{0xd0a10001, 0, 0, {1, 2, 3, 4, 5, 6, 7, 8}}, kB{0xd0a10002, 0, 0, {1, 2, 3, 4, 5, 6, 7, 8}};
+static std::wstring g_dll;
+
+static double pulse(double t) {  // short bell every 0.25 s
+    if (t < 0) return 0;
+    const double x = (t - std::round(t / 0.25) * 0.25) / 0.0002;
+    return 0.8 * std::exp(-x * x);
+}
+struct Capture {
+    std::mutex m; std::vector<std::pair<double, double>> data;
+    void add(double t, double v) { std::lock_guard l(m); data.push_back({t, v}); }
+    // Mean pulse delay after `from` seconds, and its spread.
+    bool measure(double from, double& delay, double& spread, int& pulses) {
+        std::lock_guard l(m);
+        double lo = 1e9, hi = -1e9, sum = 0; pulses = 0;
+        for (double c = std::ceil(from / 0.25) * 0.25; !data.empty() && c + 0.2 < data.back().first; c += 0.25) {
+            double w = 0, wt = 0;
+            for (auto& [t, v] : data) if (t > c && t < c + 0.2 && v > 0.01) { w += v; wt += v * (t - c); }
+            if (w < 1) return false;
+            const double d = wt / w; sum += d; ++pulses; lo = std::min(lo, d); hi = std::max(hi, d);
+        }
+        if (!pulses) return false;
+        delay = sum / pulses; spread = hi - lo; return true;
+    }
+};
+static Config makeConfig(bool aIn, bool aOut, bool bIn, bool bOut, Margin m = Margin::Balanced) {
+    Config c; c.device[0] = {L"Fake A", kA, aIn, aOut}; c.device[1] = {L"Fake B", kB, bIn, bOut}; c.margin = m; return c;
+}
+
+struct Scenario { const char* name; Config cfg; int frames; double load; bool async; int from, to; double seconds; };
+
+static void scenario(FakeDevice& a, FakeDevice& b, const Scenario& s) {
+    printf("\n%s (block %d, load %.0f%%%s)\n", s.name, s.frames, s.load * 100, s.async ? ", async host" : "");
+    saveConfig(s.cfg);
+    Host h; std::string error;
+    if (!h.open(g_dll.c_str(), error)) { CHECK(false, "  open: %s", error.c_str()); h.close(); return; }
+    Host::from = s.from; Host::to = s.to; Host::load = s.load; Host::async = s.async;
+    Capture cap;
+    const int inDev = s.from < (s.cfg.device[0].useInputs ? a.cfg.inputs : 0) ? 0 : 1, outDev = s.to < (s.cfg.device[0].useOutputs ? a.cfg.outputs : 0) ? 0 : 1;
+    a.epoch = b.epoch = nowSeconds();
+    a.source = b.source = [](double) { return 0.0; }; a.sink = b.sink = [](double, double) {};
+    (inDev ? b : a).source = pulse;
+    (outDev ? b : a).sink = [&](double t, double v) { cap.add(t, v); };
+    if (!h.start(s.frames)) { CHECK(false, "  start"); h.close(); return; }
+    ASIOInt32 li = 0, lo = 0; h.asio->getLatencies(&li, &lo);
+    Sleep(static_cast<DWORD>(s.seconds * 1000));
+    h.stop();
+    const double reported = (li + lo) / h.rate + (s.async ? 0 : 0);
+    double delay = 0, spread = 0; int pulses = 0;
+    const bool ok = cap.measure(2, delay, spread, pulses);
+    CHECK(ok, "  every pulse arrives (%d pulses)", pulses);
+    CHECK(ok && std::fabs(delay - reported) < 0.0002, "  round trip measured %.3f ms, reported %.3f ms", delay * 1000, reported * 1000);
+    CHECK(ok && spread < 0.0003, "  spread %.1f us", spread * 1e6);
+    CHECK(Host::resets == 0, "  no reset requests");
+    h.close();
+}
+
+int wmain(int argc, wchar_t** argv) {
+    g_dll = argc > 1 ? argv[1] : L"DualAudioDevices.dll";
+    wchar_t temp[MAX_PATH]; GetTempPathW(MAX_PATH, temp);
+    const std::wstring dir = std::wstring(temp) + L"dad_test_" + std::to_wstring(GetCurrentProcessId());
+    SetEnvironmentVariableW(L"DUAL_AUDIO_CONFIG_DIR", dir.c_str());
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    FakeDevice a({kA, "Fake A", 48000, 35, 8, 8, 90, 200, {48000}}), b({kB, "Fake B", 44100, -40, 2, 4, 60, 70, {44100, 48000}});
+    const int which = argc > 2 ? _wtoi(argv[2]) : 0;  // 0 = all
+    const auto on = [&](int n) { return which == 0 || which == n; };
+    if (on(1)) scenario(a, b, {"Record A, listen on B", makeConfig(true, false, false, true), 128, 0.3, false, 0, 0, 7});
+    if (on(2)) scenario(a, b, {"Record B, listen on A", makeConfig(false, true, true, false), 128, 0.3, false, 0, 0, 7});
+    if (on(3)) scenario(a, b, {"Low margin, small block", makeConfig(true, false, false, true, Margin::Low), 64, 0.1, false, 0, 0, 7});
+    if (on(4)) scenario(a, b, {"Safe margin, heavy load", makeConfig(true, false, false, true, Margin::Safe), 256, 0.9, false, 0, 0, 7});
+    if (on(5)) scenario(a, b, {"Everything on: A in -> A out, aligned", makeConfig(true, true, true, true), 128, 0.2, false, 0, 0, 7});
+    if (on(6)) scenario(a, b, {"Everything on: B in -> B out, aligned", makeConfig(true, true, true, true), 128, 0.2, false, 8, 8, 7});
+    if (on(7)) scenario(a, b, {"Everything on: A in -> B out", makeConfig(true, true, true, true), 128, 0.2, false, 0, 8, 7});
+    if (on(8)) scenario(a, b, {"Host that finishes on another thread", makeConfig(true, false, false, true), 128, 0.3, true, 0, 0, 7});
+    if (on(9)) {
+        printf("\nDevice at a rate the other cannot do (44.1 kHz <-> 48 kHz)\n");
+        b.cfg.rates = {44100}; b.cfg.rate = 44100;
+        scenario(a, b, {"  converts between rates", makeConfig(true, false, false, true), 128, 0.2, false, 0, 0, 7});
+        b.cfg.rates = {44100, 48000};
+    }
+    if (on(10)) {
+        printf("\nSecond device missing or lost\n");
+        saveConfig(makeConfig(true, false, false, true));
+        { Host h; std::string e; h.open(g_dll.c_str(), e); h.close(); }  // learns the channel layout
+        b.connected = false;
+        Host h; std::string e; Host::async = false; Host::load = 0;
+        CHECK(h.open(g_dll.c_str(), e) && h.in == 8 && h.out == 4, "  opens with the same channels while B is off (%d in, %d out)", h.in, h.out);
+        CHECK(h.start(128), "  runs on the remaining device"); Sleep(500); CHECK(Host::callbacks > 100, "  audio callbacks flow (%d)", Host::callbacks.load()); h.stop(); h.close();
+        b.connected = true;
+        Host g; g.open(g_dll.c_str(), e); g.start(128); Sleep(1000); b.frozen = true;
+        const int before = Host::callbacks; Sleep(3000);
+        CHECK(Host::callbacks - before > 1000, "  DAW keeps running when B dies (%d callbacks)", Host::callbacks - before);
+        CHECK(Host::resets == 1, "  asks the DAW to reload once (%d)", Host::resets.load()); b.frozen = false; g.stop(); g.close();
+        // Opens but never delivers: must not make the DAW reload for ever.
+        b.frozen = true;
+        for (int i = 0; i < 2; ++i) { Host r; r.open(g_dll.c_str(), e); r.start(128); Sleep(2200); r.stop(); r.close(); }
+        Host q; q.open(g_dll.c_str(), e); q.start(128); Sleep(2500);
+        CHECK(Host::resets == 0 && Host::callbacks > 500 && q.out == 4, "  a dead device is set aside instead of reloading for ever (%d resets)", Host::resets.load());
+        q.stop(); q.close(); b.frozen = false;
+        // The device's own panel changes the rate behind our back.
+        b.cfg.rates = {44100, 48000}; a.cfg.rates = {44100, 48000};
+        saveConfig(makeConfig(true, true, false, false));
+        Host w; w.open(g_dll.c_str(), e); a.cfg.rate = 44100;
+        CHECK(w.asio->setSampleRate(48000) == ASE_OK && a.cfg.rate == 48000, "  restores a sample rate changed from outside (%.0f)", a.cfg.rate); w.close();
+        a.connected = b.connected = false;
+        Host n; CHECK(!n.open(g_dll.c_str(), e) && !e.empty(), "  clear error with both off: %s", e.c_str()); n.close(); a.connected = b.connected = true;
+    }
+    DeleteFileW((dir + L"\\config.ini").c_str()); DeleteFileW((dir + L"\\driver.log").c_str()); RemoveDirectoryW(dir.c_str());
+    printf("\n%d failure(s)\n", g_failures);
+    return g_failures != 0;
+}
