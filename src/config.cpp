@@ -1,5 +1,6 @@
 #include "config.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -47,6 +48,24 @@ static std::wstring guidText(const CLSID& id) {
     wchar_t text[64];
     StringFromGUID2(id, text, 64);
     return text;
+}
+
+static std::atomic<int> g_spanish{-1};  // -1 = not read yet; reading the file for every text is slow
+
+void loadLanguage() {
+    const std::wstring language = readText(L"App", L"Language");
+    g_spanish = language.empty() ? PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_SPANISH : language == L"es";
+}
+
+bool isSpanish() {
+    if (g_spanish < 0) loadLanguage();
+    return g_spanish == 1;
+}
+
+bool saveLanguage(bool spanish) {
+    if (!writeText(L"App", L"Language", spanish ? L"es" : L"en")) return false;
+    g_spanish = spanish;
+    return true;
 }
 
 bool loadConfig(Config& cfg) {

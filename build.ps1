@@ -1,4 +1,4 @@
-# Compila todo con el Visual Studio instalado. Uso: ./build.ps1 [-Target nombre]
+# Builds everything with the installed Visual Studio. Usage: ./build.ps1 [-Target name]
 param([string]$Target = 'all', [string]$Config = 'Release')
 $ErrorActionPreference = 'Stop'
 $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath

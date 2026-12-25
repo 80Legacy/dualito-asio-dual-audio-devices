@@ -27,6 +27,13 @@ struct Layout {
     std::vector<ChannelDesc> inputs, outputs;
 };
 
+// Language of the window and messages: the saved choice, else the one Windows uses.
+bool isSpanish();
+void loadLanguage();  // reads the saved choice again; another process may have changed it
+bool saveLanguage(bool spanish);
+inline const wchar_t* tr(const wchar_t* en, const wchar_t* es) { return isSpanish() ? es : en; }
+inline const char* tr(const char* en, const char* es) { return isSpanish() ? es : en; }
+
 std::wstring configDirectory();
 bool loadConfig(Config& cfg);      // false when nothing was saved yet
 bool saveConfig(const Config& cfg);

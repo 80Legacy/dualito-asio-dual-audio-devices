@@ -1,5 +1,7 @@
 #include "subdevice.h"
 
+#include "config.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -93,13 +95,13 @@ bool SubDevice::open(const CLSID& clsid, HWND window, std::string& error) {
     // ASIO convention: the class id doubles as the interface id.
     if (FAILED(CoCreateInstance(clsid, nullptr, CLSCTX_INPROC_SERVER, clsid, reinterpret_cast<void**>(&asio_))) || !asio_) {
         asio_ = nullptr;
-        error = "driver could not be loaded";
+        error = tr("driver could not be loaded", "no se pudo cargar el driver");
         return false;
     }
     if (!asio_->init(window)) {
         char text[256] = {};
         asio_->getErrorMessage(text);
-        error = text[0] ? text : "device not connected";
+        error = text[0] ? text : tr("device not connected", "equipo no conectado");
         close();
         return false;
     }
@@ -108,7 +110,7 @@ bool SubDevice::open(const CLSID& clsid, HWND window, std::string& error) {
     name = text;
     ASIOInt32 in = 0, out = 0;
     if (asio_->getChannels(&in, &out) != ASE_OK || in + out <= 0) {
-        error = "device reports no channels";
+        error = tr("device reports no channels", "el equipo no declara canales");
         close();
         return false;
     }

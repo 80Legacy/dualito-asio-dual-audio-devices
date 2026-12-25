@@ -1,17 +1,19 @@
 #include <winver.h>
+1 ICON "../assets/dualito.ico"
+2 BITMAP "../assets/asio-compatible-logo.bmp"
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
 FILETYPE VFT_DLL
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Dual Audio Devices"
-      VALUE "ProductName", "Dual Audio Devices"
-      VALUE "FileVersion", "1.0.0"
-      VALUE "ProductVersion", "1.0.0"
+      VALUE "FileDescription", "Dualito - Dual Audio Devices"
+      VALUE "ProductName", "Dualito - Dual Audio Devices"
+      VALUE "FileVersion", "1.1.0"
+      VALUE "ProductVersion", "1.1.0"
       VALUE "LegalCopyright", "GPL-3.0"
     END
   END

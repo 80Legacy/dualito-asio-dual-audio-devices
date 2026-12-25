@@ -1,0 +1,23 @@
+name: Device report / Informe de equipos
+description: Tell us if two interfaces work together / Cuéntanos si dos interfaces funcionan juntas
+labels: [device-report]
+body:
+  - type: input
+    id: devices
+    attributes: {label: "Two devices and driver versions / Los dos equipos y sus drivers"}
+    validations: {required: true}
+  - type: input
+    id: daw
+    attributes: {label: "DAW, Windows, sample rate, block size / DAW, Windows, frecuencia, bloque"}
+    validations: {required: true}
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result / Resultado
+      options: [Works / Funciona, Works with problems / Funciona con problemas, Does not work / No funciona]
+    validations: {required: true}
+  - type: textarea
+    id: details
+    attributes:
+      label: Details and driver.log / Detalles y driver.log
+      description: "%APPDATA%\\Dual Audio Devices\\driver.log"

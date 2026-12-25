@@ -101,6 +101,7 @@ bool DualDriver::openDevices() {
     hostIn_.clear();
     hostOut_.clear();
     if (!loadConfig(config_)) createDefaultConfig();
+    loadLanguage();
 
     bool available[2] = {};
     std::string problems;
@@ -108,7 +109,7 @@ bool DualDriver::openDevices() {
         const DeviceConfig& c = config_.device[i];
         if (!c.isSet() || (!c.useInputs && !c.useOutputs)) continue;
         std::string error;
-        if (isQuarantined(c.clsid)) error = "the device opens but does not deliver audio";
+        if (isQuarantined(c.clsid)) error = tr("the device opens but does not deliver audio", "el equipo abre pero no entrega audio");
         else available[i] = devices_[i].open(c.clsid, window_, error);
         if (available[i])
             saveLayout(c.clsid, {devices_[i].inputs, devices_[i].outputs});
@@ -118,7 +119,7 @@ bool DualDriver::openDevices() {
     }
     master_ = chooseMaster(config_, available);
     if (master_ < 0) {
-        error_ = problems.empty() ? "No device selected" : problems;
+        error_ = problems.empty() ? tr("No device selected", "No hay ningun equipo elegido") : problems;
         return false;
     }
     slave_ = available[1 - master_] ? 1 - master_ : -1;
@@ -136,7 +137,7 @@ bool DualDriver::openDevices() {
     rate_ = masterDev().sampleRate();
     if (rate_ <= 0) rate_ = masterDev().selectRate(48000, false);
     if (rate_ <= 0) {
-        error_ = "The clock device has no valid sample rate";
+        error_ = tr("The clock device has no valid sample rate", "El reloj principal no tiene una frecuencia de muestreo valida");
         master_ = slave_ = -1;
         return false;
     }
@@ -171,7 +172,7 @@ ASIOBool DualDriver::init(void* sysHandle) {
     return openDevices() ? ASIOTrue : ASIOFalse;
 }
 
-void DualDriver::getDriverName(char* name) { strcpy_s(name, kASIODriverNameLength, "Dual Audio Devices"); }
+void DualDriver::getDriverName(char* name) { strcpy_s(name, kASIODriverNameLength, "Dualito - Dual Audio Devices"); }
 void DualDriver::getErrorMessage(char* text) { strncpy_s(text, kASIOErrorMessageLength, error_.c_str(), _TRUNCATE); }
 
 // ---------------------------------------------------------------- format queries
@@ -360,7 +361,7 @@ ASIOError DualDriver::createBuffers(ASIOBufferInfo* infos, ASIOInt32 count, ASIO
         for (const int size : {slaveBlockFor(frames), static_cast<int>(preferred)})
             if (slaveFrames_ == 0 && size > 0 && devices_[slave_].createBuffers(this, slave_, size, use[slave_][1], use[slave_][0])) slaveFrames_ = size;
         if (slaveFrames_ == 0) {
-            error_ = devices_[slave_].name + " is busy or rejected the buffer size";
+            error_ = devices_[slave_].name + tr(" is busy or rejected the buffer size", " esta ocupado o no acepta el bloque elegido");
             logLine("createBuffers failed: %s", error_.c_str());
             masterDev().disposeBuffers();
             frames_ = 0;

@@ -7,8 +7,9 @@
 extern "C" IMAGE_DOS_HEADER __ImageBase;
 
 namespace {
-constexpr wchar_t kName[] = L"Dual Audio Devices";
-constexpr wchar_t kAsioKey[] = L"SOFTWARE\\ASIO\\Dual Audio Devices";
+constexpr wchar_t kName[] = L"Dualito - Dual Audio Devices";
+constexpr wchar_t kAsioKey[] = L"SOFTWARE\\ASIO\\Dualito - Dual Audio Devices";
+constexpr wchar_t kOldAsioKey[] = L"SOFTWARE\\ASIO\\Dual Audio Devices";  // name used by version 1.0
 
 class Factory final : public IClassFactory {
 public:
@@ -62,6 +63,7 @@ STDAPI DllRegisterServer() {
     wchar_t id[64];
     StringFromGUID2(CLSID_DualAudioDevices, id, 64);
     const std::wstring key = classKey();
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, kOldAsioKey);
     const bool ok = setText(key, nullptr, kName) && setText(key + L"\\InprocServer32", nullptr, path) &&
                     setText(key + L"\\InprocServer32", L"ThreadingModel", L"Apartment") && setText(kAsioKey, L"CLSID", id) &&
                     setText(kAsioKey, L"Description", kName);
@@ -71,5 +73,6 @@ STDAPI DllRegisterServer() {
 STDAPI DllUnregisterServer() {
     RegDeleteTreeW(HKEY_LOCAL_MACHINE, classKey().c_str());
     RegDeleteTreeW(HKEY_LOCAL_MACHINE, kAsioKey);
+    RegDeleteTreeW(HKEY_LOCAL_MACHINE, kOldAsioKey);
     return S_OK;
 }

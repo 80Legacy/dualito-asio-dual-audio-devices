@@ -13,7 +13,12 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 namespace dad {
 namespace {
 
-enum Id { kDevice = 100, kInputs = 110, kOutputs = 120, kSettings = 130, kSwap = 140, kClock, kMargin, kAlign, kStatus };
+constexpr wchar_t kTitle[] = L"Dualito - ASIO\u00AE Dual Audio Devices";
+constexpr int kIconResource = 1, kLogoResource = 2;  // see version.rc
+constexpr UINT kChangeLanguage = WM_APP + 1;
+constexpr int kLogoWidth = 62, kLogoHeight = 58;
+
+enum Id { kDevice = 100, kInputs = 110, kOutputs = 120, kSettings = 130, kSwap = 140, kClock, kMargin, kAlign, kStatus, kLanguage, kLogo };
 
 struct Panel {
     HWND window = nullptr, owner = nullptr;
@@ -21,6 +26,7 @@ struct Panel {
     std::vector<InstalledDriver> drivers;
     Config config;
     HFONT font = nullptr, bold = nullptr;
+    HBITMAP logo = nullptr;
     int dpi = 96;
     bool saved = false, done = false;
 
@@ -38,31 +44,60 @@ struct Panel {
         const DWORD combo = CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, check = BS_AUTOCHECKBOX | WS_TABSTOP, button = BS_PUSHBUTTON | WS_TABSTOP;
         for (int i = 0; i < 2; ++i) {
             const int y = 16 + i * 92;
-            add(L"STATIC", i == 0 ? L"Equipo 1" : L"Equipo 2", 0, 20, y, 200, 20, -1, true);
+            add(L"STATIC", i == 0 ? tr(L"Device 1", L"Equipo 1") : tr(L"Device 2", L"Equipo 2"), 0, 20, y, 200, 20, -1, true);
             const HWND list = add(L"COMBOBOX", L"", combo, 20, y + 24, 330, 300, kDevice + i);
-            ComboBox_AddString(list, L"(ninguno)");
+            ComboBox_AddString(list, tr(L"(none)", L"(ninguno)"));
             for (const auto& d : drivers) ComboBox_AddString(list, d.name.c_str());
-            add(L"BUTTON", L"Ajustes del equipo…", button, 360, y + 23, 140, 27, kSettings + i);
-            add(L"BUTTON", L"Usar sus entradas (grabar)", check, 20, y + 56, 210, 22, kInputs + i);
-            add(L"BUTTON", L"Usar sus salidas (escuchar)", check, 240, y + 56, 230, 22, kOutputs + i);
+            add(L"BUTTON", tr(L"Device settings…", L"Ajustes del equipo…"), button, 360, y + 23, 140, 27, kSettings + i);
+            add(L"BUTTON", tr(L"Use its inputs (record)", L"Usar sus entradas (grabar)"), check, 20, y + 56, 210, 22, kInputs + i);
+            add(L"BUTTON", tr(L"Use its outputs (listen)", L"Usar sus salidas (escuchar)"), check, 240, y + 56, 230, 22, kOutputs + i);
         }
-        add(L"BUTTON", L"Intercambiar entradas y salidas", button, 20, 204, 240, 28, kSwap);
+        add(L"BUTTON", tr(L"Swap inputs and outputs", L"Intercambiar entradas y salidas"), button, 20, 204, 240, 28, kSwap);
 
-        add(L"STATIC", L"Reloj principal", 0, 20, 252, 130, 20);
+        add(L"STATIC", tr(L"Main clock", L"Reloj principal"), 0, 20, 252, 130, 20);
         const HWND clock = add(L"COMBOBOX", L"", combo, 160, 248, 340, 200, kClock);
-        for (const wchar_t* t : {L"Automático: el equipo que graba", L"Equipo 1", L"Equipo 2"}) ComboBox_AddString(clock, t);
-        add(L"STATIC", L"Margen de seguridad", 0, 20, 284, 135, 20);
+        for (const wchar_t* t : {tr(L"Automatic: the recording device", L"Automático: el equipo que graba"), tr(L"Device 1", L"Equipo 1"), tr(L"Device 2", L"Equipo 2")}) ComboBox_AddString(clock, t);
+        add(L"STATIC", tr(L"Safety margin", L"Margen de seguridad"), 0, 20, 284, 135, 20);
         const HWND margin = add(L"COMBOBOX", L"", combo, 160, 280, 340, 200, kMargin);
-        for (const wchar_t* t : {L"Mínimo: menos latencia, más exigente", L"Equilibrado (recomendado)", L"Alto: para proyectos muy cargados"}) ComboBox_AddString(margin, t);
-        add(L"BUTTON", L"Alinear los dos equipos cuando se graben o suenen a la vez", check, 20, 314, 480, 22, kAlign);
+        for (const wchar_t* t : {tr(L"Low: less latency, more demanding", L"Mínimo: menos latencia, más exigente"), tr(L"Balanced (recommended)", L"Equilibrado (recomendado)"), tr(L"High: for very heavy projects", L"Alto: para proyectos muy cargados")}) ComboBox_AddString(margin, t);
+        add(L"BUTTON", tr(L"Align both devices when they record or play together", L"Alinear los dos equipos cuando se graben o suenen a la vez"), check, 20, 314, 480, 22, kAlign);
 
-        add(L"STATIC", L"Estado", 0, 20, 348, 200, 20, -1, true);
+        add(L"STATIC", tr(L"Status", L"Estado"), 0, 20, 348, 200, 20, -1, true);
         add(L"STATIC", L"", SS_NOPREFIX, 20, 370, 480, 80, kStatus);
-        add(L"BUTTON", L"Guardar", BS_DEFPUSHBUTTON | WS_TABSTOP, 290, 460, 100, 30, IDOK);
-        add(L"BUTTON", L"Cancelar", button, 400, 460, 100, 30, IDCANCEL);
+        add(L"BUTTON", tr(L"Save", L"Guardar"), BS_DEFPUSHBUTTON | WS_TABSTOP, 290, 480, 100, 30, IDOK);
+        add(L"BUTTON", tr(L"Cancel", L"Cancelar"), button, 400, 480, 100, 30, IDCANCEL);
+        // Steinberg's usage guidelines ask for its logo and notice wherever ASIO is configured.
+        add(L"STATIC", L"", SS_OWNERDRAW, 20, 456, kLogoWidth, kLogoHeight, kLogo);
+        add(L"STATIC", tr(L"ASIO is a registered trademark of Steinberg Media Technologies GmbH.", L"ASIO es una marca registrada de Steinberg Media Technologies GmbH."),
+            SS_NOPREFIX, 92, 456, 185, 58);
+        const HWND language = add(L"COMBOBOX", L"", combo, 400, 8, 100, 200, kLanguage);
+        for (const wchar_t* t : {L"English", L"Español"}) ComboBox_AddString(language, t);
+        ComboBox_SetCurSel(language, isSpanish() ? 1 : 0);
         show(config);
         refreshStatus();
         SetTimer(window, 1, 500, nullptr);
+    }
+
+    void changeLanguage() {
+        if (!saveLanguage(ComboBox_GetCurSel(item(kLanguage)) == 1)) return warn(tr(L"The settings could not be saved.", L"No se pudo guardar la configuración."));
+        const Config edited = collect();
+        while (const HWND child = GetWindow(window, GW_CHILD)) DestroyWindow(child);
+        build();
+        show(edited);
+        SetFocus(item(kLanguage));
+        InvalidateRect(window, nullptr, TRUE);
+    }
+
+    void drawLogo(const DRAWITEMSTRUCT& d) const {
+        BITMAP info{};
+        if (!logo || GetObjectW(logo, sizeof(info), &info) == 0) return;
+        const HDC source = CreateCompatibleDC(d.hDC);
+        const HGDIOBJ old = SelectObject(source, logo);
+        SetStretchBltMode(d.hDC, HALFTONE);
+        SetBrushOrgEx(d.hDC, 0, 0, nullptr);
+        StretchBlt(d.hDC, 0, 0, d.rcItem.right, d.rcItem.bottom, source, 0, 0, info.bmWidth, info.bmHeight, SRCCOPY);
+        SelectObject(source, old);
+        DeleteDC(source);
     }
 
     void show(const Config& c) const {
@@ -92,14 +127,14 @@ struct Panel {
         return c;
     }
 
-    void warn(const wchar_t* text) const { MessageBoxW(window, text, L"Dual Audio Devices", MB_OK | MB_ICONWARNING); }
+    void warn(const wchar_t* text) const { MessageBoxW(window, text, kTitle, MB_OK | MB_ICONWARNING); }
 
     void save() {
         const Config c = collect();
-        if (c.device[0].isSet() && c.device[1].isSet() && IsEqualCLSID(c.device[0].clsid, c.device[1].clsid)) return warn(L"Elige dos equipos distintos.");
+        if (c.device[0].isSet() && c.device[1].isSet() && IsEqualCLSID(c.device[0].clsid, c.device[1].clsid)) return warn(tr(L"Choose two different devices.", L"Elige dos equipos distintos."));
         if (!(c.device[0].isSet() && c.device[0].useOutputs) && !(c.device[1].isSet() && c.device[1].useOutputs))
-            return warn(L"Marca las salidas de al menos un equipo. Studio Pro no acepta un dispositivo sin salidas.");
-        if (!saveConfig(c)) return warn(L"No se pudo guardar la configuración.");
+            return warn(tr(L"Select the outputs of at least one device. DAWs may reject a device without outputs.", L"Marca las salidas de al menos un equipo. Algunos DAW no aceptan un dispositivo sin salidas."));
+        if (!saveConfig(c)) return warn(tr(L"The settings could not be saved.", L"No se pudo guardar la configuración."));
         saved = true;
         close();
     }
@@ -111,26 +146,27 @@ struct Panel {
         SubDevice device;
         std::string error;
         if (device.open(drivers[k].clsid, window, error)) device.asio()->controlPanel();
-        else warn(L"Ese equipo no responde. Comprueba que esté encendido y conectado.");
+        else warn(tr(L"That device does not respond. Check that it is on and connected.", L"Ese equipo no responde. Comprueba que esté encendido y conectado."));
     }
 
     void refreshStatus() const {
-        wchar_t text[512] = L"Abre el dispositivo en Studio Pro para ver aquí la latencia y la sincronización.";
+        wchar_t text[512];
+        wcscpy_s(text, tr(L"Open Dualito in your DAW to see latency and sync here.", L"Abre Dualito en tu DAW para ver aquí la latencia y la sincronización."));
         if (driver) {
             const DriverStatus s = driver->status();
             std::wstring missing;
             for (int i = 0; i < 2; ++i)
-                if (config.device[i].isSet() && (config.device[i].useInputs || config.device[i].useOutputs) && !s.present[i]) missing += L"No conectado: " + config.device[i].name + L". ";
+                if (config.device[i].isSet() && (config.device[i].useInputs || config.device[i].useOutputs) && !s.present[i]) missing += tr(L"Not connected: ", L"No conectado: ") + config.device[i].name + L". ";
             if (s.master >= 0 && s.buffer[s.master] > 0) {
                 const int other = 1 - s.master;
                 wchar_t sync[160] = L"";
                 if (s.hasBridge)
-                    swprintf_s(sync, L"\n%s. Diferencia entre relojes: %.1f ppm. Cortes: %d", s.locked ? L"Sincronizado" : s.running ? L"Sincronizando" : L"Detenido", s.driftPpm, s.glitches);
-                swprintf_s(text, L"Latencia de entrada %.1f ms, de salida %.1f ms\nReloj: %s, %.0f Hz, %d muestras%s", s.inputMs, s.outputMs,
+                    swprintf_s(sync, tr(L"\n%s. Clock difference: %.1f ppm. Dropouts: %d", L"\n%s. Diferencia entre relojes: %.1f ppm. Cortes: %d"), s.locked ? tr(L"In sync", L"Sincronizado") : s.running ? tr(L"Synchronizing", L"Sincronizando") : tr(L"Stopped", L"Detenido"), s.driftPpm, s.glitches);
+                swprintf_s(text, tr(L"Input latency %.1f ms, output latency %.1f ms\nClock: %s, %.0f Hz, %d samples%s", L"Latencia de entrada %.1f ms, de salida %.1f ms\nReloj: %s, %.0f Hz, %d muestras%s"), s.inputMs, s.outputMs,
                            config.device[s.master].name.c_str(), s.rate[s.master], s.buffer[s.master], sync);
                 if (s.hasBridge && s.rate[other] != s.rate[s.master]) {
                     wchar_t extra[96];
-                    swprintf_s(extra, L"\nEl otro equipo trabaja a %.0f Hz; se convierte.", s.rate[other]);
+                    swprintf_s(extra, tr(L"\nThe other device runs at %.0f Hz and is converted.", L"\nEl otro equipo trabaja a %.0f Hz; se convierte."), s.rate[other]);
                     wcscat_s(text, extra);
                 }
             }
@@ -166,7 +202,12 @@ struct Panel {
             SetWindowLongPtrW(h, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
         }
         if (self) switch (message) {
-            case WM_COMMAND: if (HIWORD(w) == BN_CLICKED) self->command(LOWORD(w)); return 0;
+            case WM_COMMAND:
+                if (LOWORD(w) == kLanguage && HIWORD(w) == CBN_SELCHANGE) PostMessageW(h, kChangeLanguage, 0, 0);  // the list must close first
+                else if (HIWORD(w) == BN_CLICKED) self->command(LOWORD(w));
+                return 0;
+            case kChangeLanguage: self->changeLanguage(); return 0;
+            case WM_DRAWITEM: self->drawLogo(*reinterpret_cast<DRAWITEMSTRUCT*>(l)); return TRUE;
             case WM_TIMER: self->refreshStatus(); return 0;
             case WM_CLOSE: self->close(); return 0;
             case WM_CTLCOLORSTATIC: SetBkMode(reinterpret_cast<HDC>(w), TRANSPARENT); return reinterpret_cast<LRESULT>(GetSysColorBrush(COLOR_BTNFACE));
@@ -186,6 +227,7 @@ bool showPanel(HWND owner, DualDriver* driver) {
     p.driver = driver;
     p.drivers = listInstalledDrivers();
     loadConfig(p.config);
+    loadLanguage();
     p.owner = owner && IsWindow(owner) ? GetAncestor(owner, GA_ROOT) : nullptr;
     p.dpi = p.owner ? GetDpiForWindow(p.owner) : GetDpiForSystem();
 
@@ -197,23 +239,25 @@ bool showPanel(HWND owner, DualDriver* driver) {
     p.bold = CreateFontIndirectW(&metrics.lfMessageFont);
 
     const auto instance = reinterpret_cast<HINSTANCE>(&__ImageBase);
+    p.logo = static_cast<HBITMAP>(LoadImageW(instance, MAKEINTRESOURCEW(kLogoResource), IMAGE_BITMAP, 0, 0, LR_CREATEDIBSECTION));
     WNDCLASSEXW cls{};
     cls.cbSize = sizeof(cls);
     cls.lpfnWndProc = Panel::proc;
     cls.hInstance = instance;
+    cls.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(kIconResource));
     cls.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     cls.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
     cls.lpszClassName = L"DualAudioDevicesPanel";
     RegisterClassExW(&cls);
 
-    RECT r{0, 0, p.px(520), p.px(506)};
-    const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
+    RECT r{0, 0, p.px(520), p.px(526)};
+    const DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;  // else the background can erase the controls
     AdjustWindowRectExForDpi(&r, style, FALSE, 0, p.dpi);
     RECT at{};
     if (p.owner && !IsIconic(p.owner)) GetWindowRect(p.owner, &at);
     else SystemParametersInfoW(SPI_GETWORKAREA, 0, &at, 0);
     const int w = r.right - r.left, h = r.bottom - r.top;
-    const HWND window = CreateWindowExW(WS_EX_DLGMODALFRAME, cls.lpszClassName, L"Dual Audio Devices", style, at.left + (at.right - at.left - w) / 2,
+    const HWND window = CreateWindowExW(0, cls.lpszClassName, kTitle, style, at.left + (at.right - at.left - w) / 2,
                                         at.top + (at.bottom - at.top - h) / 2, w, h, p.owner, nullptr, instance, &p);
     if (window) {
         p.build();
@@ -236,6 +280,7 @@ bool showPanel(HWND owner, DualDriver* driver) {
     }
     DeleteObject(p.font);
     DeleteObject(p.bold);
+    if (p.logo) DeleteObject(p.logo);
     UnregisterClassW(cls.lpszClassName, instance);
     open = false;
     return p.saved;

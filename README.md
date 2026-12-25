@@ -1,59 +1,99 @@
-# Dual Audio Devices
+# Dualito - ASIO® Dual Audio Devices
 
-Driver ASIO de 64 bits para Windows que une dos interfaces de audio en un solo dispositivo.
-Sirve para grabar por una y escuchar por otra, o para usar las dos a la vez. Aparece en
-Fender Studio Pro como **Dual Audio Devices** y no modifica el programa.
+<img src="docs/images/dualito-icon.png" alt="Dualito icon" width="96"> <img src="docs/images/asio-compatible-logo.png" alt="ASIO compatible. ASIO is a registered trademark of Steinberg Media Technologies GmbH" width="102">
 
-## Usarlo
+**English** · [Español](README.es.md)
 
-1. Ejecuta `DualAudioDevices-Setup.exe` (se genera en `dist\`; ver «Compilar»).
-2. En Studio Pro: Opciones > Configuración de audio > dispositivo **Dual Audio Devices**.
-3. Pulsa **Panel de control** para elegir los dos equipos y marcar cuál graba y cuál suena.
-   También está en el menú Inicio como «Dual Audio Devices».
-4. En Configuración de la canción > Configuración de E/S, asigna los canales.
+**Use two audio interfaces at the same time in one Windows DAW.** Dualito is a free, open-source
+64-bit ASIO driver that joins two ASIO audio interfaces, even from different brands, into a single
+device. Record through one and listen through the other, or use the inputs and outputs of both.
 
-Se desinstala desde Configuración de Windows > Aplicaciones. No depende de la instalación de
-Studio Pro.
+**[Download the installer](https://github.com/80Legacy/dualito-asio-dual-audio-devices/releases/latest)** (Windows 10 or 11, 64-bit)
 
-## Cómo funciona
+![Dualito settings window in English: two audio interfaces, their inputs and outputs, main clock and safety margin](docs/images/dualito-en.png)
 
-Cada interfaz tiene su propio reloj y nunca van exactamente igual. El equipo **principal** (por
-defecto, el que graba) marca el ritmo y su audio pasa sin tocarse. El audio del otro equipo se
-corrige de forma continua con un remuestreo de alta calidad que sigue la diferencia entre relojes.
-La latencia extra es fija y se comunica a Studio Pro para que coloque bien lo grabado.
+## What it does
 
-El driver mide la regularidad de cada equipo y la guarda, así que la latencia puede cambiar
-ligeramente entre una sesión y la siguiente.
+- Joins two ASIO interfaces into one device, so your DAW sees the channels of both.
+- Keeps both devices in sync with continuous clock drift correction. The main device's audio is
+  passed through untouched; only the other one is resampled.
+- Reports its real latency, so the DAW places recordings correctly.
+- Keeps working if the second device is unplugged, and asks the DAW to reload it when it returns.
+- Works in English and Spanish. It does not modify your DAW.
 
-- Si los equipos no comparten frecuencia de muestreo, se convierte la del secundario.
-- Si uno se desconecta, el otro sigue funcionando y los canales se conservan. Al volver a
-  conectarlo se pide a Studio Pro que recargue el dispositivo.
-- Ajustes y registro: `%APPDATA%\Dual Audio Devices`.
+## Install and use
 
-## Estado
+1. Close your DAW and run `Dualito-Setup.exe`. The installer is not code-signed yet, so Windows
+   SmartScreen may warn you. You can also [build it yourself](#build).
+2. Open **Dualito** from the Start menu. Choose the two devices and which one records and which one
+   plays.
+3. In your DAW's audio settings, choose the ASIO device **Dualito - Dual Audio Devices**.
+4. Turn your monitors down for the first test.
 
-Probado en Windows 11 con Fender Studio Pro 8.2.2, Neural DSP Quad Cortex y Neve 1073 SPX-D, a
-48 kHz y con bloques de 64, 128 y 512: sin fallos de audio en las pruebas. Con 128 la latencia
-declarada es de unos 5 ms de entrada y 9 ms de salida. El Quad Cortex sólo trabaja a 48 kHz.
+To remove it, use Windows Settings > Apps. Dualito is independent from your DAW's installation.
 
-Sin validar: otras interfaces y otros DAW. Baja el volumen de los monitores en la primera prueba.
+## What has been tested
 
-## Compilar
-
-Requiere Visual Studio con C++. `./build.ps1` compila en `build\`.
-
-| Programa | Para qué |
+| Status | What |
 |---|---|
-| `bridge_test` | Deriva, pureza de audio y formatos, en tiempo simulado |
-| `system_test DLL [n]` | La DLL completa con dos equipos simulados; compara latencia real y declarada |
-| `live_test` | Equipos reales, con las salidas en silencio |
-| `probe` | Lo que declara cada driver ASIO instalado |
+| Tested | Windows 11, Neural DSP Quad Cortex + Neve 1073 SPX-D at 48 kHz, blocks of 64, 128 and 512, with no dropouts in runs of up to 7 minutes |
+| Tested | Fender Studio Pro 8.2 opens both devices and runs without dropouts |
+| Tested | Unplugging, busy devices and sample rate changes, with simulated devices |
+| **Not confirmed yet** | A complete recording checked by ear |
+| **Not tested** | Any other interface (Focusrite, Allen & Heath SQ, etc.) and any other DAW (REAPER, Cubase, Ableton Live, FL Studio, etc.) |
 
-Instalador: `ISCC.exe installer\setup.iss` (Inno Setup).
+With a block of 128 at 48 kHz, reported latency was about 5 ms in and 9 ms out. No driver has zero
+latency.
 
-## Licencia
+**Tried it with other hardware?** [Tell us how it went](https://github.com/80Legacy/dualito-asio-dual-audio-devices/issues/new/choose).
+Reports and improvements are welcome: see [CONTRIBUTING](CONTRIBUTING.md).
 
-GPL-3.0. Incluye cabeceras del ASIO SDK de Steinberg bajo su opción GPLv3
-(`third_party/asio/LICENSE.txt`). ASIO es una marca de Steinberg Media Technologies GmbH.
+## Frequently asked questions
 
-Proyecto independiente, sin relación con Fender, Neural DSP, AMS Neve ni Steinberg.
+**Can I use two audio interfaces at once on Windows?**
+Yes. Most DAWs open only one ASIO driver at a time. Dualito is that one driver, and it opens your
+two interfaces behind it.
+
+**Is this like an Aggregate Device on a Mac?**
+It is the same idea for ASIO on Windows, limited to two devices.
+
+**Can I use one interface for input and another for output?**
+Yes, that is the main use. For example, record from a Quad Cortex and listen through a Neve.
+
+**How is it different from ASIO4ALL or FlexASIO?**
+Those reach the hardware through Windows audio. Dualito uses each interface's own ASIO driver.
+
+**Do both devices need the same sample rate?**
+No. If they differ, the second one is converted. Using the same rate is still best.
+
+**Can I use the same model twice?**
+Only if its manufacturer installs a separate ASIO driver for each unit. Most do not.
+
+## How it works
+
+Each interface has its own clock, and two clocks never run at exactly the same speed. The **main**
+device, by default the one that records, sets the pace. A lock-free buffer, a windowed-sinc
+resampler and a slow control loop follow the difference for the other device. The driver measures
+how regular each device is, so latency can change slightly between sessions.
+
+Settings and log: `%APPDATA%\Dual Audio Devices`.
+
+## Build
+
+Requires Visual Studio with C++. `./build.ps1` builds into `build\`. The installer is built with
+[Inno Setup](https://jrsoftware.org/isinfo.php): `ISCC.exe installer\setup.iss`.
+
+| Program | Purpose |
+|---|---|
+| `bridge_test` | Drift, audio purity and formats, in simulated time |
+| `system_test DLL [n]` | The whole DLL with two simulated devices; compares real and reported latency |
+| `live_test` | Real devices, with silent outputs |
+| `probe` | What each installed ASIO driver reports |
+
+## License
+
+[GPL-3.0](LICENSE). It includes Steinberg ASIO SDK headers under their GPLv3 option
+([license](third_party/asio/LICENSE.txt)). The ASIO logo is Steinberg's and is not covered by the GPL.
+
+ASIO is a registered trademark of Steinberg Media Technologies GmbH. Dualito is an independent
+project, not affiliated with Steinberg, Fender, Neural DSP, AMS Neve or any other brand mentioned.
