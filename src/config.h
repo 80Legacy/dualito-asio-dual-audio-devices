@@ -34,6 +34,10 @@ bool saveLanguage(bool spanish);
 inline const wchar_t* tr(const wchar_t* en, const wchar_t* es) { return isSpanish() ? es : en; }
 inline const char* tr(const char* en, const char* es) { return isSpanish() ? es : en; }
 
+// Whether the icon next to the clock comes up when the user signs in.
+bool startsWithWindows();
+bool saveStartsWithWindows(bool on);
+
 std::wstring configDirectory();
 bool loadConfig(Config& cfg);      // false when nothing was saved yet
 bool saveConfig(const Config& cfg);

@@ -105,6 +105,9 @@ bool saveConfig(const Config& cfg) {
     return ok;
 }
 
+bool startsWithWindows() { return readText(L"App", L"Startup") != L"0"; }
+bool saveStartsWithWindows(bool on) { return writeText(L"App", L"Startup", on ? L"1" : L"0"); }
+
 static std::vector<ChannelDesc> parseChannels(const std::wstring& text) {
     std::vector<ChannelDesc> list;
     size_t start = 0;

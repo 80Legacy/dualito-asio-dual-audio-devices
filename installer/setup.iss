@@ -2,8 +2,8 @@
 [Setup]
 AppId={{B7A1E0C4-6C1F-4B0E-8F53-2D9C6A7E1F30}
 AppName=Dualito - ASIO Dual Audio Devices
-AppVersion=1.2.1
-AppVerName=Dualito 1.2.1
+AppVersion=1.3.0
+AppVerName=Dualito 1.3.0
 AppPublisher=80Legacy
 AppPublisherURL=https://github.com/80Legacy/dualito-asio-dual-audio-devices
 DefaultDirName={autopf}\Dualito
@@ -51,13 +51,42 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.es.md"; DestDir: "{app}"; Flags: ignoreversion
 
+[Registry]
+; Dualito.exe closes at once when the user turned this off in its menu.
+Root: HKLM; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Dualito"; ValueData: """{app}\Dualito.exe"" /startup"; Flags: uninsdeletevalue
+
 [Icons]
 Name: "{autoprograms}\Dualito"; Filename: "{app}\Dualito.exe"
 
 [Run]
+Filename: "{app}\Dualito.exe"; Parameters: "/startup"; Flags: nowait runasoriginaluser
 Filename: "{app}\Dualito.exe"; Description: "{cm:ChooseDevices}"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Code]
+procedure CloseDualito;
+var
+  Tries: Integer;
+begin
+  for Tries := 1 to 30 do begin
+    if FindWindowByClassName('DualitoApp') = 0 then
+      Break;
+    PostMessage(FindWindowByClassName('DualitoApp'), 16, 0, 0);  // WM_CLOSE
+    Sleep(100);
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  CloseDualito;
+  Result := '';
+end;
+
+function InitializeUninstall: Boolean;
+begin
+  CloseDualito;
+  Result := True;
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 begin
   if Step = usPostUninstall then

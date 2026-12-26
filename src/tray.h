@@ -1,4 +1,8 @@
-// Icon next to the Windows clock while a DAW has the driver open.
+// The driver's side of the icon next to the Windows clock.
+//
+// Windows lists an icon under the program that adds it, so the permanent one belongs
+// to Dualito.exe (tools/configure.cpp). This one stands in for it inside the DAW when
+// Dualito.exe is not running, and carries out what Dualito.exe asks for.
 //
 // Everything runs on the thread that opened the driver, the only one allowed to
 // touch the devices' settings windows. The icon is added by a posted message, so
@@ -12,6 +16,16 @@
 namespace dad {
 
 class DualDriver;
+
+// Window classes and message that Dualito.exe and the driver use to find each other.
+// Tests, which have settings of their own, get other names and never meet the real ones.
+std::wstring driverWindowClass();
+std::wstring appWindowClass();
+constexpr UINT kOpenMessage = WM_APP + 3;               // wParam: one of the two below
+constexpr UINT_PTR kSettingsItem = 1, kDeviceItem = 10;  // kDeviceItem + 0 or 1
+
+HICON loadTrayIcon();
+std::wstring menuText(const std::wstring& text);  // so that & is not taken as an underline
 
 class TrayIcon {
 public:
@@ -28,7 +42,8 @@ private:
     NOTIFYICONDATAW data(UINT flags) const;
     void add();
     void remove();
-    void refreshTip();
+    void refresh();
+    void open(UINT_PTR item);
     std::wstring tipText() const;
     void menu(int x, int y);
 

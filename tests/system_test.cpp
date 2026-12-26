@@ -7,6 +7,7 @@
 #include "fake_device.h"
 #include "host.h"
 #include "loopback.h"
+#include "tray.h"
 #include <shellapi.h>
 using namespace dad;
 
@@ -174,7 +175,7 @@ int wmain(int argc, wchar_t** argv) {
         std::string e;
         Host h; Host::async = false; Host::load = 0;
         h.open(g_dll.c_str(), e);
-        const HWND tray = ownWindow(L"DualitoTrayIcon");
+        const HWND tray = ownWindow(driverWindowClass().c_str());
         CHECK(tray && !iconShown(tray), "  no icon until the program handles messages");
         pump(1);
         CHECK(iconShown(tray), "  icon appears with the driver open");
@@ -199,10 +200,53 @@ int wmain(int argc, wchar_t** argv) {
         h.stop(); h.close();
         CHECK(!IsWindow(tray) && !iconShown(tray), "  icon goes away with the driver");
         Host g; g.open(g_dll.c_str(), e); pump(0.5);
-        const HWND second = ownWindow(L"DualitoTrayIcon");
+        const HWND second = ownWindow(driverWindowClass().c_str());
         const bool shown = iconShown(second);
         std::thread([&] { g.close(); }).join(); pump(0.3);
         CHECK(shown && !IsWindow(second) && !iconShown(second), "  also when it is released from another thread");
+    }
+    if (on(13)) {
+        printf("\nDualito.exe, the permanent icon\n");
+        saveConfig(makeConfig(true, false, false, true));
+        const auto run = [](const wchar_t* arguments) {
+            std::wstring line = L"Dualito.exe " + std::wstring(arguments);
+            STARTUPINFOW s{sizeof(s)}; PROCESS_INFORMATION p{};
+            if (CreateProcessW(nullptr, line.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &s, &p)) CloseHandle(p.hThread);
+            return p.hProcess;
+        };
+        const auto app = [] { return FindWindowW(appWindowClass().c_str(), nullptr); };
+        const auto panels = [] { int n = 0; for (HWND p = nullptr; (p = FindWindowExW(nullptr, p, L"DualAudioDevicesPanel", nullptr)) != nullptr;) ++n; return n; };
+        const auto title = [](HWND w) { wchar_t t[128] = L""; GetWindowTextW(w, t, 128); return std::wstring(t); };
+        saveStartsWithWindows(false);
+        HANDLE process = run(L"/startup");
+        CHECK(process && WaitForSingleObject(process, 5000) == WAIT_OBJECT_0 && !app(), "  stays away at sign-in when turned off");
+        CloseHandle(process); saveStartsWithWindows(true);
+        process = run(L"/startup"); pump(1.5);
+        CHECK(iconShown(app()) && panels() == 0, "  its icon appears without a DAW, and no window");
+        HANDLE again = run(L"");
+        CHECK(WaitForSingleObject(again, 6000) == WAIT_OBJECT_0, "  a second one hands over and leaves"); CloseHandle(again); pump(1);
+        DWORD owner = 0; HWND panel = FindWindowW(L"DualAudioDevicesPanel", nullptr); GetWindowThreadProcessId(panel, &owner);
+        CHECK(panels() == 1 && owner == GetProcessId(process), "  and the settings open in the first");
+        if (panel) PostMessageW(panel, WM_CLOSE, 0, 0); pump(0.5);
+        std::string e; Host h; Host::async = false; Host::load = 0;
+        h.open(g_dll.c_str(), e); h.start(128); pump(2.5);
+        const HWND driver = ownWindow(driverWindowClass().c_str());
+        CHECK(driver && !iconShown(driver) && iconShown(app()), "  one icon only while a DAW has the driver open");
+        CHECK(title(driver).find(L" ms") != std::wstring::npos, "  the driver publishes its latency for it");
+        bool inDaw = false;
+        std::thread user([&] {
+            HWND p = nullptr;
+            for (int i = 0; i < 100 && !(p = ownWindow(L"DualAudioDevicesPanel")); ++i) Sleep(20);
+            inDaw = p != nullptr;
+            if (p) PostMessageW(p, WM_CLOSE, 0, 0);
+        });
+        PostMessageW(app(), WM_APP + 2, 0, NIN_SELECT); pump(3); user.join();
+        CHECK(inDaw && panels() == 0, "  a click opens the settings of the running driver");
+        const HWND window = app();
+        PostMessageW(window, WM_CLOSE, 0, 0);
+        CHECK(WaitForSingleObject(process, 5000) == WAIT_OBJECT_0 && !iconShown(window), "  closes when asked"); CloseHandle(process); pump(2.5);
+        CHECK(iconShown(driver), "  the driver then shows its own icon");
+        h.stop(); h.close();
     }
     DeleteFileW((dir + L"\\config.ini").c_str()); DeleteFileW((dir + L"\\driver.log").c_str()); RemoveDirectoryW(dir.c_str());
     printf("\n%d failure(s)\n", g_failures);

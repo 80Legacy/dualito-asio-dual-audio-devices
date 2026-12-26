@@ -21,7 +21,7 @@ de las dos.
 - Declara su latencia, para que el DAW coloque lo grabado. Lo que las interfaces no declaran se puede
   [medir con un cable](#grabaciones-unos-milisegundos-tarde) y sumar.
 - Sigue funcionando si se desconecta el segundo equipo y pide al DAW que lo recargue cuando vuelve.
-- Muestra un icono junto al reloj de Windows mientras tu DAW lo usa, para hacer cambios rápidos.
+- Mantiene un icono junto al reloj de Windows, para hacer cambios rápidos con el DAW abierto o cerrado.
 - Funciona en inglés y español. No modifica tu DAW.
 
 ## Instalar y usar
@@ -34,14 +34,17 @@ de las dos.
 
 ### El icono junto al reloj
 
-Mientras tu DAW tiene Dualito abierto, su icono está en el área de notificación de Windows, junto al
-reloj. Pasa el ratón por encima para ver los equipos y la latencia, haz clic para abrir los ajustes,
-o clic derecho para ir directo a los ajustes de cualquiera de los dos equipos. Se va al cerrar el DAW.
+El icono de Dualito está en el área de notificación de Windows, junto al reloj, con el DAW abierto o
+cerrado. Haz clic para abrir los ajustes, clic derecho para ir directo a los ajustes de cualquiera de
+los dos equipos, o pasa el ratón por encima mientras el DAW usa Dualito para ver la latencia. Arranca
+con Windows; en su menú puedes desactivarlo o cerrarlo.
 
 ![Menú del icono de Dualito, con los ajustes de Dualito y de cada interfaz de audio](docs/images/dualito-tray-es.png)
 
-Al principio Windows esconde los iconos nuevos: pulsa la flecha **^** y arrastra Dualito a la barra
-de tareas para tenerlo a la vista.
+Al principio Windows esconde los iconos nuevos. Para tenerlo a la vista, pulsa la flecha **^** y
+arrastra Dualito a la barra de tareas, o activa **Dualito - Dual Audio Devices** en Configuración >
+Personalización > Barra de tareas > Otros iconos de la bandeja del sistema. Si no ves la
+flecha **^**, esa lista es la única forma.
 
 Para desinstalar Dualito, usa Configuración de Windows > Aplicaciones. Dualito no depende de la instalación de
 tu DAW.

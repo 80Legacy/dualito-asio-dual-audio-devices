@@ -20,7 +20,7 @@ device. Record through one and listen through the other, or use the inputs and o
 - Reports its latency, so the DAW can place recordings. What the interfaces themselves leave out can be
   [measured with a cable](#recordings-a-few-milliseconds-late) and added.
 - Keeps working if the second device is unplugged, and asks the DAW to reload it when it returns.
-- Shows an icon next to the Windows clock while your DAW is using it, for quick changes.
+- Keeps an icon next to the Windows clock, for quick changes with or without the DAW open.
 - Works in English and Spanish. It does not modify your DAW.
 
 ## Install and use
@@ -34,14 +34,16 @@ device. Record through one and listen through the other, or use the inputs and o
 
 ### The icon next to the clock
 
-While your DAW has Dualito open, its icon is in the Windows notification area, next to the clock.
-Point at it to see the devices and latency, click it to open the settings, or right-click it to go
-straight to the settings of either device. It leaves when the DAW closes.
+Dualito's icon is in the Windows notification area, next to the clock, whether your DAW is open or
+not. Click it to open the settings, right-click it to go straight to the settings of either device, or
+point at it while the DAW is using Dualito to see the latency. It starts with Windows; its menu lets
+you turn that off or close it.
 
 ![Menu of the Dualito tray icon, with the settings of Dualito and of each audio interface](docs/images/dualito-tray-en.png)
 
-Windows hides new icons at first: click the **^** arrow and drag Dualito onto the taskbar to keep it
-in sight.
+Windows hides new icons at first. To keep it in sight, click the **^** arrow and drag Dualito onto the
+taskbar, or turn on **Dualito - Dual Audio Devices** in Windows Settings > Personalization > Taskbar >
+Other system tray icons. If there is no **^** arrow, that list is the only way.
 
 To uninstall Dualito, use Windows Settings > Apps. Dualito is independent from your DAW's installation.
 

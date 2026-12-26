@@ -7,41 +7,53 @@ extern "C" IMAGE_DOS_HEADER __ImageBase;
 namespace dad {
 namespace {
 
-constexpr wchar_t kClass[] = L"DualitoTrayIcon";
 constexpr int kIconResource = 1;  // see version.rc
 constexpr UINT kIconId = 1;
 constexpr UINT kAdd = WM_APP + 1, kNotify = WM_APP + 2;
 constexpr UINT kTipMilliseconds = 2000;
-constexpr UINT_PTR kSettingsItem = 1, kDeviceItem = 10;
 
 UINT taskbarCreated() {
     static const UINT message = RegisterWindowMessageW(L"TaskbarCreated");
     return message;
 }
 
-// A single & in a menu underlines the next letter.
+std::wstring ownClass(const wchar_t* name) {
+    return GetEnvironmentVariableW(L"DUAL_AUDIO_CONFIG_DIR", nullptr, 0) > 0 ? std::wstring(name) + L"Test" : name;
+}
+
+}  // namespace
+
+std::wstring driverWindowClass() { return ownClass(L"DualitoTrayIcon"); }
+std::wstring appWindowClass() { return ownClass(L"DualitoApp"); }
+
+HICON loadTrayIcon() {
+    const UINT dpi = GetDpiForSystem();
+    return static_cast<HICON>(LoadImageW(reinterpret_cast<HINSTANCE>(&__ImageBase), MAKEINTRESOURCEW(kIconResource), IMAGE_ICON,
+                                         GetSystemMetricsForDpi(SM_CXSMICON, dpi), GetSystemMetricsForDpi(SM_CYSMICON, dpi), LR_DEFAULTCOLOR));
+}
+
 std::wstring menuText(const std::wstring& text) {
     std::wstring out;
     for (const wchar_t c : text) out.append(c == L'&' ? 2 : 1, c);
     return out;
 }
 
-}  // namespace
-
 void TrayIcon::show(DualDriver* driver) {
     if (window_) return;
     const auto instance = reinterpret_cast<HINSTANCE>(&__ImageBase);
+    const std::wstring name = driverWindowClass();
     WNDCLASSEXW cls{};
     cls.cbSize = sizeof(cls);
     cls.lpfnWndProc = proc;
     cls.hInstance = instance;
-    cls.lpszClassName = kClass;
+    cls.lpszClassName = name.c_str();
     RegisterClassExW(&cls);  // fails harmlessly when another instance registered it
     driver_ = driver;
     // Hidden but top level: message-only windows are not told when Explorer restarts.
-    window_ = CreateWindowExW(WS_EX_TOOLWINDOW, kClass, L"Dualito", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, this);
+    window_ = CreateWindowExW(WS_EX_TOOLWINDOW, name.c_str(), L"Dualito", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, this);
     if (!window_) return logLine("tray icon: no window (%lu)", GetLastError());
-    ChangeWindowMessageFilterEx(window_, taskbarCreated(), MSGFLT_ALLOW, nullptr);
+    // The DAW may be running as administrator, and the others not.
+    for (const UINT message : {taskbarCreated(), kOpenMessage}) ChangeWindowMessageFilterEx(window_, message, MSGFLT_ALLOW, nullptr);
     PostMessageW(window_, kAdd, 0, 0);
 }
 
@@ -53,7 +65,7 @@ void TrayIcon::hide() {
     if (GetWindowThreadProcessId(window_, nullptr) == GetCurrentThreadId()) DestroyWindow(window_);
     else PostMessageW(window_, WM_CLOSE, 0, 0);
     window_ = nullptr;
-    UnregisterClassW(kClass, reinterpret_cast<HINSTANCE>(&__ImageBase));  // refused while still in use
+    UnregisterClassW(driverWindowClass().c_str(), reinterpret_cast<HINSTANCE>(&__ImageBase));  // refused while still in use
 }
 
 NOTIFYICONDATAW TrayIcon::data(UINT flags) const {
@@ -69,19 +81,13 @@ NOTIFYICONDATAW TrayIcon::data(UINT flags) const {
 }
 
 void TrayIcon::add() {
-    if (!icon_) {
-        const UINT dpi = GetDpiForSystem();
-        icon_ = static_cast<HICON>(LoadImageW(reinterpret_cast<HINSTANCE>(&__ImageBase), MAKEINTRESOURCEW(kIconResource), IMAGE_ICON,
-                                              GetSystemMetricsForDpi(SM_CXSMICON, dpi), GetSystemMetricsForDpi(SM_CYSMICON, dpi), LR_DEFAULTCOLOR));
-    }
-    tip_ = tipText();
+    if (!icon_) icon_ = loadTrayIcon();
     NOTIFYICONDATAW d = data(NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP);
     added_ = Shell_NotifyIconW(NIM_ADD, &d) != FALSE;
     if (added_) {
         d.uVersion = NOTIFYICON_VERSION_4;
         Shell_NotifyIconW(NIM_SETVERSION, &d);
     }
-    SetTimer(window_, 1, kTipMilliseconds, nullptr);  // also retries when Explorer was not ready
 }
 
 void TrayIcon::remove() {
@@ -94,11 +100,15 @@ void TrayIcon::remove() {
     icon_ = nullptr;
 }
 
-void TrayIcon::refreshTip() {
-    if (!added_) return add();
+void TrayIcon::refresh() {
+    SetTimer(window_, 1, kTipMilliseconds, nullptr);  // also retries when Explorer was not ready
     const std::wstring text = tipText();
-    if (text == tip_) return;
+    const bool changed = text != tip_;
     tip_ = text;
+    if (changed) SetWindowTextW(window_, text.c_str());  // Dualito.exe shows it
+    if (FindWindowW(appWindowClass().c_str(), nullptr)) return remove();
+    if (!added_) return add();
+    if (!changed) return;
     NOTIFYICONDATAW d = data(NIF_TIP | NIF_SHOWTIP);
     Shell_NotifyIconW(NIM_MODIFY, &d);
 }
@@ -114,6 +124,11 @@ std::wstring TrayIcon::tipText() const {
         text += line;
     }
     return text;
+}
+
+void TrayIcon::open(UINT_PTR item) {
+    if (item == kSettingsItem) driver_->controlPanel();
+    else if (item == kDeviceItem || item == kDeviceItem + 1) driver_->devicePanel(static_cast<int>(item - kDeviceItem));
 }
 
 void TrayIcon::menu(int x, int y) {
@@ -147,12 +162,13 @@ LRESULT CALLBACK TrayIcon::proc(HWND h, UINT message, WPARAM w, LPARAM l) {
     if (message == taskbarCreated()) {
         // Also sent when the screen scale changes, with the old icon still there.
         self->remove();
-        self->add();
+        self->refresh();
         return 0;
     }
     switch (message) {
-        case kAdd: self->add(); return 0;
-        case WM_TIMER: self->refreshTip(); return 0;
+        case kAdd:
+        case WM_TIMER: self->refresh(); return 0;
+        case kOpenMessage: self->open(w); return 0;
         case WM_CLOSE: return 0;  // belongs to the driver
         case kNotify:
             if (LOWORD(l) == NIN_SELECT || LOWORD(l) == NIN_KEYSELECT) self->driver_->controlPanel();

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DualAudioDevices VERSION 1.2.1 LANGUAGES CXX RC)
+project(DualAudioDevices VERSION 1.3.0 LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no redistributable needed
@@ -25,7 +25,7 @@ target_link_libraries(bridge_test core)
 
 add_executable(system_test tests/system_test.cpp)
 target_link_libraries(system_test core)
-add_dependencies(system_test DualAudioDevices)
+add_dependencies(system_test DualAudioDevices Dualito)
 
 add_executable(live_test tools/live_test.cpp)
 target_include_directories(live_test PRIVATE tests)
