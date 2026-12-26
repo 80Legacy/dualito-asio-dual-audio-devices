@@ -167,6 +167,19 @@ void saveHostLoad(int frames, double load) {
     writeText(L"Load", jitterKey(frames).c_str(), std::to_wstring(std::lround(load * 100)));
 }
 
+static std::wstring measuredSection(const CLSID& input, const CLSID& output, double rate) {
+    return L"Measured " + guidText(input) + L" " + guidText(output) + L" " + std::to_wstring(std::lround(rate));
+}
+
+double loadHiddenLatency(const CLSID& input, const CLSID& output, double rate, int frames) {
+    const int us = _wtoi(readText(measuredSection(input, output, rate), jitterKey(frames).c_str()).c_str());
+    return us > -20000 && us < 20000 ? us * 1e-6 : 0;
+}
+
+void saveHiddenLatency(const CLSID& input, const CLSID& output, double rate, int frames, double seconds) {
+    writeText(measuredSection(input, output, rate), jitterKey(frames).c_str(), std::to_wstring(std::lround(seconds * 1e6)));
+}
+
 int chooseMaster(const Config& cfg, const bool available[2]) {
     if (cfg.clockDevice >= 0 && available[cfg.clockDevice]) return cfg.clockDevice;
     // The recording device leads by default: its audio then reaches the song bit for bit.

@@ -18,7 +18,8 @@ de las dos.
 - Une dos interfaces ASIO en un solo dispositivo, y tu DAW ve los canales de las dos.
 - Mantiene los dos equipos sincronizados corrigiendo sin parar la diferencia entre sus relojes. El
   audio del equipo principal pasa sin tocarse; sólo se remuestrea el del otro.
-- Declara su latencia real, para que el DAW coloque bien lo grabado.
+- Declara su latencia, para que el DAW coloque lo grabado. Lo que las interfaces no declaran se puede
+  [medir con un cable](#grabaciones-unos-milisegundos-tarde) y sumar.
 - Sigue funcionando si se desconecta el segundo equipo y pide al DAW que lo recargue cuando vuelve.
 - Muestra un icono junto al reloj de Windows mientras tu DAW lo usa, para hacer cambios rápidos.
 - Funciona en inglés y español. No modifica tu DAW.
@@ -55,8 +56,11 @@ tu DAW.
 | **Sin confirmar todavía** | Una grabación completa comprobada de oído |
 | **Sin probar** | Cualquier otra interfaz (Focusrite, Allen & Heath SQ, etc.) y cualquier otro DAW (REAPER, Cubase, Ableton Live, FL Studio, etc.) |
 
-Con un bloque de 128 a 48 kHz, la latencia declarada fue de unos 5 ms de entrada y 9 ms de salida.
-Ningún driver tiene latencia cero.
+Con un bloque de 128 a 48 kHz, la latencia declarada fue de unos 5 ms de entrada y 9 ms de salida:
+14,3 ms en total. La ida y vuelta real, medida con un cable del Neve al Quad Cortex, fue de 17,8 ms. En
+una prueba de 10 minutos no varió más de 0,1 ms tras el primer minuto; recién abiertos los equipos
+puede moverse hasta 0,9 ms. Con la diferencia medida ya guardada, una toma en Studio Pro quedó a 0,1 ms
+de su sitio en vez de 3,6 ms tarde. Ningún driver tiene latencia cero.
 
 **¿Lo probaste con otros equipos?** [Cuéntanos cómo fue](https://github.com/80Legacy/dualito-asio-dual-audio-devices/issues/new/choose).
 Los informes y las mejoras son bienvenidos: mira [CONTRIBUTING](CONTRIBUTING.md).
@@ -83,6 +87,19 @@ No. Si es distinta, se convierte la del segundo. Aun así, lo mejor es usar la m
 **¿Puedo usar dos equipos del mismo modelo?**
 Sólo si el fabricante instala un driver ASIO distinto para cada unidad. Casi ninguno lo hace.
 
+## Grabaciones unos milisegundos tarde
+
+Dualito suma la latencia que declara el driver de cada fabricante y la suya. Si un equipo no declara
+todo su retardo, lo grabado queda tarde por esa diferencia: 3,6 ms en la pareja que medimos. Para
+corregirlo, compila las herramientas, cierra el DAW, silencia los monitores, conecta un cable de la
+salida del equipo que reproduce a la entrada analógica 1 o 2 del que graba y ejecuta:
+
+`loopback_test DualAudioDevices.dll 128 120 -20 1 result.csv save`
+
+Reproduce barridos suaves, muestra la ida y vuelta real y la declarada, y guarda la diferencia para
+esa pareja de equipos, frecuencia de muestreo y tamaño de bloque (aquí, 128). Repítelo con cada
+tamaño de bloque que uses. Funciona cuando un equipo graba y el otro reproduce.
+
 ## Cómo funciona
 
 Cada interfaz tiene su propio reloj, y dos relojes nunca van exactamente igual. El equipo
@@ -101,6 +118,7 @@ Requiere Visual Studio con C++. `./build.ps1` compila en `build\`. El instalador
 |---|---|
 | `bridge_test` | Deriva, pureza de audio y formatos, en tiempo simulado |
 | `system_test DLL [n]` | La DLL completa con dos equipos simulados; compara latencia real y declarada |
+| `loopback_test` | Ida y vuelta real por un cable, comparada con la latencia declarada |
 | `live_test` | Equipos reales, con las salidas en silencio |
 | `probe` | Lo que declara cada driver ASIO instalado |
 

@@ -1,6 +1,7 @@
 // Minimal DAW: loads the built DLL, routes input `from` to output `to`.
 #pragma once
 #include <atomic>
+#include <functional>
 #include <string>
 #include <vector>
 #include "guid.h"
@@ -19,6 +20,7 @@ struct Host {
     static inline int from = 0, to = 0;
     static inline double load = 0;             // fraction of the block spent "computing"
     static inline std::vector<float> scratch, peak;
+    static inline std::function<void(int)> custom;  // replaces the from -> to routing
     ASIOCallbacks cb{};
     HANDLE work = nullptr; std::thread worker; std::atomic<bool> stopWorker{false}; std::atomic<int> index{0};
 
@@ -44,7 +46,8 @@ struct Host {
             for (int n = 0; n < h.frames; ++n) peak[i] = std::max(peak[i], std::fabs(scratch[n]));
         }
         for (int o = h.in; o < h.in + h.out; ++o) memset(h.infos[o].buffers[half], 0, static_cast<size_t>(h.frames) * dad::bytesPerSample(h.channels[o].type));
-        if (src >= 0 && src < h.in && to >= 0 && to < h.out) {
+        if (custom) custom(half);
+        else if (src >= 0 && src < h.in && to >= 0 && to < h.out) {
             dad::toFloat(h.infos[src].buffers[half], h.channels[src].type, scratch.data(), h.frames);
             dad::fromFloat(scratch.data(), h.infos[dst].buffers[half], h.channels[dst].type, h.frames);
         }

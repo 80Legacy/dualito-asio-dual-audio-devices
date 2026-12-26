@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.25)
-project(DualAudioDevices VERSION 1.2.0 LANGUAGES CXX RC)
+project(DualAudioDevices VERSION 1.2.1 LANGUAGES CXX RC)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no redistributable needed
@@ -34,3 +34,8 @@ add_dependencies(live_test DualAudioDevices)
 
 add_executable(jitter tools/jitter.cpp)
 target_link_libraries(jitter core)
+
+add_executable(loopback_test tools/loopback_test.cpp)
+target_include_directories(loopback_test PRIVATE tests)
+target_link_libraries(loopback_test core)
+add_dependencies(loopback_test DualAudioDevices)

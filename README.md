@@ -17,7 +17,8 @@ device. Record through one and listen through the other, or use the inputs and o
 - Joins two ASIO interfaces into one device, so your DAW sees the channels of both.
 - Keeps both devices in sync with continuous clock drift correction. The main device's audio is
   passed through untouched; only the other one is resampled.
-- Reports its real latency, so the DAW places recordings correctly.
+- Reports its latency, so the DAW can place recordings. What the interfaces themselves leave out can be
+  [measured with a cable](#recordings-a-few-milliseconds-late) and added.
 - Keeps working if the second device is unplugged, and asks the DAW to reload it when it returns.
 - Shows an icon next to the Windows clock while your DAW is using it, for quick changes.
 - Works in English and Spanish. It does not modify your DAW.
@@ -54,8 +55,11 @@ To uninstall Dualito, use Windows Settings > Apps. Dualito is independent from y
 | **Not confirmed yet** | A complete recording checked by ear |
 | **Not tested** | Any other interface (Focusrite, Allen & Heath SQ, etc.) and any other DAW (REAPER, Cubase, Ableton Live, FL Studio, etc.) |
 
-With a block of 128 at 48 kHz, reported latency was about 5 ms in and 9 ms out. No driver has zero
-latency.
+With a block of 128 at 48 kHz, reported latency was about 5 ms in and 9 ms out: 14.3 ms in total. The
+real round trip, measured with a cable from the Neve to the Quad Cortex, was 17.8 ms. In a 10-minute
+run it stayed within 0.1 ms after the first minute; right after opening the devices it can move by up
+to 0.9 ms. With the measured difference saved, a take in Studio Pro landed 0.1 ms from its place instead
+of 3.6 ms late. No driver has zero latency.
 
 **Tried it with other hardware?** [Tell us how it went](https://github.com/80Legacy/dualito-asio-dual-audio-devices/issues/new/choose).
 Reports and improvements are welcome: see [CONTRIBUTING](CONTRIBUTING.md).
@@ -81,6 +85,19 @@ No. If they differ, the second one is converted. Using the same rate is still be
 **Can I use the same model twice?**
 Only if its manufacturer installs a separate ASIO driver for each unit. Most do not.
 
+## Recordings a few milliseconds late
+
+Dualito adds up the latency each manufacturer's driver reports, plus its own. If a device does not
+report all of its delay, recordings land late by the difference: 3.6 ms on the pair we measured. To
+correct it, build the tools, close the DAW, mute your monitors, run a cable from the playback
+device's output to analog input 1 or 2 of the recording device, and run:
+
+`loopback_test DualAudioDevices.dll 128 120 -20 1 result.csv save`
+
+It plays quiet sweeps, shows the real and reported round trip and saves the difference for that pair
+of devices, sample rate and block size (here 128). Repeat it for each block size you use. It works
+when one device records and the other plays.
+
 ## How it works
 
 Each interface has its own clock, and two clocks never run at exactly the same speed. The **main**
@@ -100,6 +117,7 @@ Requires Visual Studio with C++. `./build.ps1` builds into `build\`. The install
 | `bridge_test` | Drift, audio purity and formats, in simulated time |
 | `system_test DLL [n]` | The whole DLL with two simulated devices; compares real and reported latency |
 | `live_test` | Real devices, with silent outputs |
+| `loopback_test` | Real round trip through a cable, compared with the reported latency |
 | `probe` | What each installed ASIO driver reports |
 
 ## License

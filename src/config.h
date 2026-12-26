@@ -49,6 +49,10 @@ void saveJitter(const CLSID& clsid, int frames, const Jitter& jitter);
 // Part of each block the DAW needed in earlier sessions (0..1.2).
 double loadHostLoad(int frames);
 void saveHostLoad(int frames, double load);
+// Round trip delay that neither device tells its driver about, measured with a cable
+// (tools/loopback_test), seconds. 0 when that pair was never measured.
+double loadHiddenLatency(const CLSID& input, const CLSID& output, double rate, int frames);
+void saveHiddenLatency(const CLSID& input, const CLSID& output, double rate, int frames, double seconds);
 // Which configured device drives the clock, given which ones are available. -1 = none.
 int chooseMaster(const Config& cfg, const bool available[2]);
 void logLine(const char* format, ...);

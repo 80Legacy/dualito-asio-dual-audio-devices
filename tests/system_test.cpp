@@ -6,6 +6,7 @@
 #include "config.h"
 #include "fake_device.h"
 #include "host.h"
+#include "loopback.h"
 #include <shellapi.h>
 using namespace dad;
 
@@ -82,6 +83,40 @@ static void scenario(FakeDevice& a, FakeDevice& b, const Scenario& s) {
     h.close();
 }
 
+// The meter for real cables must agree with the simulation, and must notice a delay nobody reported.
+static void meter(FakeDevice& a, FakeDevice& b, double cable, double saved) {
+    printf("\nRound trip meter, cable adds %.1f ms, %.1f ms already known\n", cable * 1000, saved * 1000);
+    saveHiddenLatency(kA, kB, 48000, 128, saved);
+    saveConfig(makeConfig(true, false, false, true));
+    Host h; std::string error; Host::async = true; Host::load = 0.1;
+    if (!h.open(g_dll.c_str(), error)) { CHECK(false, "  open: %s", error.c_str()); h.close(); return; }
+    std::mutex m; std::vector<std::pair<double, double>> wire;
+    a.epoch = b.epoch = nowSeconds();
+    a.sink = [](double, double) {}; b.source = [](double) { return 0.0; };
+    b.sink = [&](double t, double v) { std::lock_guard l(m); wire.push_back({t, v}); };
+    a.source = [&](double t) {
+        std::lock_guard l(m); t -= cable;
+        const auto next = std::lower_bound(wire.begin(), wire.end(), std::pair{t, -2.0});
+        if (next == wire.begin() || next == wire.end()) return 0.0;
+        const auto& [t0, v0] = *(next - 1); const auto& [t1, v1] = *next;
+        return v0 + (v1 - v0) * (t - t0) / (t1 - t0);
+    };
+    Loopback loop; loop.prepare(h, 0, 8, -20);
+    const bool started = h.start(128);
+    CHECK(started, "  start");
+    ASIOInt32 li = 0, lo = 0; h.asio->getLatencies(&li, &lo);
+    Sleep(8500); h.stop(); Host::custom = nullptr; Host::async = false;
+    a.source = [](double) { return 0.0; }; b.sink = [](double, double) {};
+    const auto r = loop.analyse(3);
+    CHECK(r.sent == 5 && r.hits.size() == 5 && r.input == 0, "  finds every sweep (%zu of %d, input %d)", r.hits.size(), r.sent, r.input + 1);
+    for (const auto& hit : r.hits) {
+        const double extra = (hit.delay - li - lo) / h.rate;
+        CHECK(std::fabs(extra - cable + saved) < 0.0002, "  extra delay %.3f ms, match %.2f", extra * 1000, hit.match);
+    }
+    h.close();
+    saveHiddenLatency(kA, kB, 48000, 128, 0);
+}
+
 int wmain(int argc, wchar_t** argv) {
     g_dll = argc > 1 ? argv[1] : L"DualAudioDevices.dll";
     wchar_t temp[MAX_PATH]; GetTempPathW(MAX_PATH, temp);
@@ -99,6 +134,7 @@ int wmain(int argc, wchar_t** argv) {
     if (on(6)) scenario(a, b, {"Everything on: B in -> B out, aligned", makeConfig(true, true, true, true), 128, 0.2, false, 8, 8, 7});
     if (on(7)) scenario(a, b, {"Everything on: A in -> B out", makeConfig(true, true, true, true), 128, 0.2, false, 0, 8, 7});
     if (on(8)) scenario(a, b, {"Host that finishes on another thread", makeConfig(true, false, false, true), 128, 0.3, true, 0, 0, 7});
+    if (on(12)) { meter(a, b, 0, 0); meter(a, b, 0.001, 0); meter(a, b, 0.001, 0.001); }
     if (on(9)) {
         printf("\nDevice at a rate the other cannot do (44.1 kHz <-> 48 kHz)\n");
         b.cfg.rates = {44100}; b.cfg.rate = 44100;

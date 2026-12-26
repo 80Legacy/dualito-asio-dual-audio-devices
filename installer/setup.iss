@@ -2,8 +2,8 @@
 [Setup]
 AppId={{B7A1E0C4-6C1F-4B0E-8F53-2D9C6A7E1F30}
 AppName=Dualito - ASIO Dual Audio Devices
-AppVersion=1.2.0
-AppVerName=Dualito 1.2.0
+AppVersion=1.2.1
+AppVerName=Dualito 1.2.1
 AppPublisher=80Legacy
 AppPublisherURL=https://github.com/80Legacy/dualito-asio-dual-audio-devices
 DefaultDirName={autopf}\Dualito

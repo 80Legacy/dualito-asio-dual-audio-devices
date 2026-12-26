@@ -300,6 +300,9 @@ DualDriver::Timing DualDriver::computeTiming(int frames, int slaveFrames, bool m
             if (!masterOut || config_.align) outLat = std::max(outLat, slaveOutLat);
         }
     }
+    // Recordings are placed by the sum of both figures, so one of them can carry it all.
+    if (slave_ >= 0 && masterIn != slaveIn && masterOut != slaveOut)
+        inLat += loadHiddenLatency(config_.device[masterIn ? master_ : slave_].clsid, config_.device[masterOut ? master_ : slave_].clsid, rate_, frames);
     t.inputSeconds = inLat;
     t.outputSeconds = outLat;
     return t;
