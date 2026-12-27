@@ -157,7 +157,9 @@ struct Panel {
             std::wstring missing;
             for (int i = 0; i < 2; ++i)
                 if (config.device[i].isSet() && (config.device[i].useInputs || config.device[i].useOutputs) && !s.present[i]) missing += tr(L"Not connected: ", L"No conectado: ") + config.device[i].name + L". ";
-            if (s.master >= 0 && s.buffer[s.master] > 0) {
+            if (s.silent) {
+                wcscpy_s(text, tr(L"No device is connected: your DAW runs in silence until one returns.", L"No hay ningún equipo conectado: tu DAW sigue en silencio hasta que vuelva uno."));
+            } else if (s.master >= 0 && s.buffer[s.master] > 0) {
                 const int other = 1 - s.master;
                 wchar_t sync[160] = L"";
                 if (s.hasBridge)

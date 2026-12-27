@@ -166,8 +166,25 @@ int wmain(int argc, wchar_t** argv) {
         saveConfig(makeConfig(true, true, false, false));
         Host w; w.open(g_dll.c_str(), e); a.cfg.rate = 44100;
         CHECK(w.asio->setSampleRate(48000) == ASE_OK && a.cfg.rate == 48000, "  restores a sample rate changed from outside (%.0f)", a.cfg.rate); w.close();
+        // Both off: silence, so that the DAW does not mark the driver as failed.
+        saveConfig(makeConfig(true, false, false, true));
         a.connected = b.connected = false;
-        Host n; CHECK(!n.open(g_dll.c_str(), e) && !e.empty(), "  clear error with both off: %s", e.c_str()); n.close(); a.connected = b.connected = true;
+        Host n; const bool silent = n.open(g_dll.c_str(), e);
+        CHECK(silent && n.in == 8 && n.out == 4, "  opens with the same channels while both are off (%d in, %d out)", n.in, n.out);
+        if (silent) {
+            CHECK(n.asio->setSampleRate(44100) == ASE_OK && n.asio->setSampleRate(48000) == ASE_OK, "  accepts the sample rate of the song");
+            CHECK(n.start(128), "  runs on silence"); Sleep(2000);
+            const int blocks = Host::callbacks; const float loudest = *std::max_element(n.peak.begin(), n.peak.end());
+            CHECK(blocks > 700 && blocks < 780, "  at the right speed (%d blocks of 750)", blocks);
+            CHECK(loudest == 0.f && Host::resets == 0, "  with silent inputs and no reloads (%d)", Host::resets.load());
+            n.stop();
+        }
+        a.connected = b.connected = true; a.source = [](double) { return 0.5; };
+        CHECK(n.asio->init(GetDesktopWindow()) == ASIOTrue && n.start(128), "  the reload brings both back"); Sleep(500);
+        CHECK(*std::max_element(n.peak.begin(), n.peak.end()) > 0.1f, "  and their audio"); a.source = [](double) { return 0.0; };
+        n.stop(); n.close();
+        a.connected = b.connected = false; DeleteFileW((dir + L"\\config.ini").c_str()); saveConfig(makeConfig(true, false, false, true));
+        Host u; CHECK(!u.open(g_dll.c_str(), e) && !e.empty(), "  clear error when the devices were never seen: %s", e.c_str()); u.close(); a.connected = b.connected = true;
     }
     if (on(11)) {
         printf("\nTray icon\n");

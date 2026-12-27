@@ -8,6 +8,7 @@
 
 #include "guid.h"
 #include "samples.h"
+#include "silent_device.h"
 
 namespace dad {
 
@@ -132,10 +133,22 @@ bool SubDevice::open(const CLSID& clsid, HWND window, std::string& error) {
     return true;
 }
 
+void SubDevice::openSilent(const std::vector<ChannelDesc>& in, const std::vector<ChannelDesc>& out, double rate) {
+    close();
+    asio_ = new SilentDevice(static_cast<int>(in.size()), static_cast<int>(out.size()), rate);
+    silent_ = true;
+    name = "silence";
+    inputs = in;
+    outputs = out;
+    for (auto* list : {&inputs, &outputs})
+        for (auto& c : *list) c.type = ASIOSTInt32LSB;
+}
+
 void SubDevice::close() {
     disposeBuffers();
     if (asio_) asio_->Release();
     asio_ = nullptr;
+    silent_ = false;
     inputs.clear();
     outputs.clear();
 }

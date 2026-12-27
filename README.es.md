@@ -20,7 +20,8 @@ de las dos.
   audio del equipo principal pasa sin tocarse; sólo se remuestrea el del otro.
 - Declara su latencia, para que el DAW coloque lo grabado. Lo que las interfaces no declaran se puede
   [medir con un cable](#grabaciones-unos-milisegundos-tarde) y sumar.
-- Sigue funcionando si se desconecta el segundo equipo y pide al DAW que lo recargue cuando vuelve.
+- Sigue funcionando si se desconecta un equipo y pide al DAW que lo recargue cuando vuelve. Con los dos
+  apagados, el DAW sigue abierto en silencio.
 - Mantiene un icono junto al reloj de Windows, para hacer cambios rápidos con el DAW abierto o cerrado.
 - Funciona en inglés y español. No modifica tu DAW.
 

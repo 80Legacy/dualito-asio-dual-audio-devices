@@ -36,8 +36,12 @@ class SubDevice {
 public:
     ~SubDevice() { close(); }
     bool open(const CLSID& clsid, HWND window, std::string& error);
+    // Silence with the same channels, for when the hardware is not there.
+    void openSilent(const std::vector<ChannelDesc>& in, const std::vector<ChannelDesc>& out, double rate);
     void close();
     bool isOpen() const { return asio_ != nullptr; }
+    bool isSilent() const { return silent_; }
+    bool isConnected() const { return isOpen() && !silent_; }
     IASIO* asio() const { return asio_; }
 
     // Creates the driver's buffers for the given channels. bufferPtr() is valid afterwards.
@@ -69,6 +73,7 @@ private:
     void* find(bool input, int channel, int half) const;
 
     IASIO* asio_ = nullptr;
+    bool silent_ = false;
     std::vector<ASIOBufferInfo> infos_;
     ASIOCallbacks callbacks_{};
     DeviceListener* listener_ = nullptr;

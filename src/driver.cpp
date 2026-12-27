@@ -96,6 +96,24 @@ void DualDriver::createDefaultConfig() {
     if (found > 0) saveConfig(config_);
 }
 
+// With both devices off, failing would make some DAWs mark the driver as broken and ask
+// about it at the next start. Known devices are replaced by silence until one returns.
+int DualDriver::openSilence() {
+    Layout known[2];
+    bool usable[2] = {};
+    for (int i = 0; i < 2; ++i) {
+        const DeviceConfig& c = config_.device[i];
+        if (!c.isSet() || (!c.useInputs && !c.useOutputs)) continue;
+        known[i] = loadLayout(c.clsid);
+        usable[i] = known[i].inputs.size() + known[i].outputs.size() > 0;
+    }
+    const int device = chooseMaster(config_, usable);
+    if (device < 0) return -1;
+    devices_[device].openSilent(known[device].inputs, known[device].outputs, rate_);
+    logLine("no device connected: running on silence until one returns");
+    return device;
+}
+
 bool DualDriver::openDevices() {
     for (auto& d : devices_) d.close();
     master_ = slave_ = -1;
@@ -119,6 +137,7 @@ bool DualDriver::openDevices() {
         logLine("open %ls: %s", c.name.c_str(), available[i] ? "ok" : error.c_str());
     }
     master_ = chooseMaster(config_, available);
+    if (master_ < 0) master_ = openSilence();
     if (master_ < 0) {
         error_ = problems.empty() ? tr("No device selected", "No hay ningun equipo elegido") : problems;
         return false;
@@ -684,7 +703,7 @@ void DualDriver::watchdog() {
         }
         bool missing = false;
         for (int i = 0; i < 2; ++i)
-            missing |= config_.device[i].isSet() && (config_.device[i].useInputs || config_.device[i].useOutputs) && !devices_[i].isOpen();
+            missing |= config_.device[i].isSet() && (config_.device[i].useInputs || config_.device[i].useOutputs) && !devices_[i].isConnected();
         const double arrival = g_deviceArrival;
         if (missing && arrival > handledArrival && now - arrival > kSettleSeconds) {
             handledArrival = arrival;
@@ -727,7 +746,7 @@ void DualDriver::devicePanel(int device) {
 
 bool DualDriver::openDevicePanel(const CLSID& clsid) {
     for (int i = 0; i < 2; ++i)
-        if (devices_[i].isOpen() && IsEqualCLSID(config_.device[i].clsid, clsid)) {
+        if (devices_[i].isConnected() && IsEqualCLSID(config_.device[i].clsid, clsid)) {
             devices_[i].asio()->controlPanel();
             return true;
         }
@@ -739,7 +758,8 @@ DriverStatus DualDriver::status() const {
     s.active = ready();
     s.running = running_;
     s.master = master_;
-    for (int i = 0; i < 2; ++i) s.present[i] = devices_[i].isOpen();
+    for (int i = 0; i < 2; ++i) s.present[i] = devices_[i].isConnected();
+    s.silent = ready() && masterDev().isSilent();
     if (!ready() || active_.empty()) return s;
     s.rate[master_] = rate_;
     s.buffer[master_] = frames_;

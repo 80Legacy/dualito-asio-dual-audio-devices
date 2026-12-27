@@ -19,7 +19,8 @@ device. Record through one and listen through the other, or use the inputs and o
   passed through untouched; only the other one is resampled.
 - Reports its latency, so the DAW can place recordings. What the interfaces themselves leave out can be
   [measured with a cable](#recordings-a-few-milliseconds-late) and added.
-- Keeps working if the second device is unplugged, and asks the DAW to reload it when it returns.
+- Keeps working if a device is unplugged, and asks the DAW to reload it when it returns. With both off, the
+  DAW stays open in silence.
 - Keeps an icon next to the Windows clock, for quick changes with or without the DAW open.
 - Works in English and Spanish. It does not modify your DAW.
 

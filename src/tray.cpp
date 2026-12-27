@@ -118,6 +118,7 @@ std::wstring TrayIcon::tipText() const {
     std::wstring text = L"Dualito";
     for (int i = 0; i < 2; ++i)
         if (s.present[i]) text += (i == 0 || !s.present[0] ? L"\n" : L" + ") + driver_->config().device[i].name.substr(0, 32);
+    if (s.silent) return text + tr(L"\nNo device connected", L"\nNingún equipo conectado");
     if (s.running && s.master >= 0) {
         wchar_t line[64];
         swprintf_s(line, tr(L"\nIn %.1f ms, out %.1f ms", L"\nEntrada %.1f ms, salida %.1f ms"), s.inputMs, s.outputMs);

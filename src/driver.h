@@ -18,6 +18,7 @@ namespace dad {
 
 struct DriverStatus {
     bool active = false, running = false;
+    bool silent = false;  // no device is connected: the DAW runs on silence
     bool present[2] = {};
     int master = -1;
     double rate[2] = {};
@@ -95,6 +96,7 @@ private:
     ASIOInt32 onMessage(int device, ASIOInt32 selector, ASIOInt32 value, void* message, double* opt) override;
 
     bool openDevices();
+    int openSilence();
     void createDefaultConfig();
     Timing computeTiming(int frames, int slaveFrames, bool masterIn, bool slaveIn, bool masterOut, bool slaveOut) const;
     void applyTiming();
